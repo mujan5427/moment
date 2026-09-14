@@ -111,20 +111,109 @@ src/
     env.ts                 Zod-validated server env accessor
 ```
 
-## Notes for AWA-35 (backend) and AWA-37 (frontend)
+## Routes (AWA-37)
 
-- Use `src/lib/prisma.ts` for all DB access; do not construct new
-  `PrismaClient` instances at request time.
-- Invite tokens: prefer `nanoid(21)` when creating a `Moment`.
-- Validate all request bodies with Zod. `src/lib/env.ts` shows the pattern.
-- Client state: `@tanstack/react-query` for server state, `zustand` for local
-  UI state, `axios` (or `fetch`) for transport. Nothing is wired yet.
-- All dates are `@db.Date` (day-precision, no time zone). Serialize as
-  `YYYY-MM-DD` strings across the API boundary to avoid TZ drift.
+Pages (App Router, mobile-first):
 
-## Out of scope for AWA-34
+| Route          | What it does                                                                                              |
+| -------------- | --------------------------------------------------------------------------------------------------------- |
+| `/`            | Create a moment — activity title + votable date range. On submit, the invite link is shown and copied.    |
+| `/m/[token]`   | If you haven't submitted yet: display name + multi-select month calendar. Otherwise: intersection heatmap. |
 
-- Vercel / hosting configuration
-- Moment / Participant / Availability APIs (AWA-35)
-- Calendar UI (AWA-37)
-- Auth
+Result view (`/m/[token]`):
+
+- Heatmap month calendar with the votable range enforced.
+- Unanimous days use the strongest emerald tone plus a ★ corner badge.
+- Partial days use a lighter emerald ramp plus an `n/total` corner badge.
+- Empty days stay blank.
+- A legend, plus optional "Works for everyone" chips for quick access to unanimous dates.
+- Tap any day with data → bottom sheet (drawer on mobile, centered modal on
+  desktop) listing **Available** voters (display names) and **Unavailable**
+  submitters. Actions: close, edit my dates.
+- Returning to the same `/m/:token` in the same browser rehydrates your
+  submission (via `localStorage`) so you can re-view results or edit dates.
+
+### API contract (AWA-35, aligned)
+
+All dates are `YYYY-MM-DD` strings. Types live in `src/lib/schemas.ts`.
+
+| Method | Path                                                       | Purpose                                                                                                            |
+| ------ | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `POST` | `/api/moments`                                             | Create a moment. Body: `{ title, dateStart, dateEnd }`. Returns the moment with its `token` (invite).              |
+| `GET`  | `/api/moments/:token`                                      | Fetch moment metadata by invite token.                                                                             |
+| `POST` | `/api/moments/:token/participants`                         | Create or update a participant. Body: `{ participantId?, displayName, dates[] }`. Returns the participant.         |
+| `GET`  | `/api/moments/:token/participants/:participantId`          | Fetch a specific participant (used to rehydrate the local user).                                                   |
+| `GET`  | `/api/moments/:token/intersection`                         | `{ total, entries: { date, count, total, isUnanimous, voters[], nonVoters[] }[] }`. Returns only days with voters. |
+
+The frontend talks to these through a typed axios client in
+`src/lib/api.ts`. Setting `NEXT_PUBLIC_MOMENT_MOCK=1` swaps the transport
+for an in-browser mock (`src/lib/mockStore.ts`) that persists to
+`localStorage` — useful for smoke testing without a database.
+
+### Frontend layout
+
+```
+src/
+  app/
+    layout.tsx                            Root layout + Providers
+    page.tsx                              Create moment
+    m/[token]/
+      page.tsx                            Route entry
+      view.tsx                            Client view (submit / results)
+    api/
+      health/route.ts
+      moments/
+        route.ts                          POST create
+        [token]/
+          route.ts                        GET by invite token
+          intersection/route.ts           GET overlap
+          participants/
+            route.ts                      POST submit / update
+            [participantId]/route.ts      GET participant
+  components/
+    Providers.tsx                         React Query provider
+    MonthCalendar.tsx                     Multi-select month calendar (input)
+    HeatmapCalendar.tsx                   Result heatmap + legend
+    DayDetailDrawer.tsx                   Bottom-sheet voter/non-voter list
+    UnanimousChips.tsx                    Quick chips for unanimous dates
+  lib/
+    api.ts                                Typed API client (+ mock fallback)
+    date.ts                               YYYY-MM-DD helpers, month grids
+    localParticipant.ts                   `token → participantId` in localStorage
+    mockStore.ts                          In-browser mock backend
+    schemas.ts                            Zod schemas (DTOs + inputs)
+    serialize.ts                          Prisma `@db.Date` <-> ISO conversion
+    uiStore.ts                            Zustand UI store (selected day)
+```
+
+### Running the frontend locally
+
+With a database:
+
+```bash
+npm install
+cp .env.example .env    # fill in DATABASE_URL / DIRECT_URL / NEXT_PUBLIC_APP_URL
+npm run prisma:migrate  # apply the initial migration
+npm run dev
+```
+
+Without a database (mock mode, data lives only in the browser):
+
+```bash
+npm install
+NEXT_PUBLIC_MOMENT_MOCK=1 NEXT_PUBLIC_APP_URL=http://localhost:3000 npm run dev
+```
+
+Then:
+
+1. Open `/`, create a moment, copy the invite link.
+2. Open the link in another browser / incognito window, enter a name,
+   pick some days, submit.
+3. Repeat from a third browser to see the heatmap fill in. Tap any day
+   to see who's in and who isn't.
+
+## Out of scope for AWA-34 / AWA-37
+
+- Vercel / hosting configuration (AWA-36)
+- Auth, "my moments" list, real-time / WebSocket updates
+- Time-of-day or duration selection
