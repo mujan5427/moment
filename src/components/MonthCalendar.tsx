@@ -1,0 +1,137 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  addMonths,
+  compareIso,
+  isBetweenIso,
+  monthGrid,
+  monthLabel,
+  monthOf,
+  todayIso,
+  WEEKDAY_LABELS_SUN,
+  type IsoDate,
+} from "@/lib/date";
+
+interface MonthCalendarProps {
+  /** Earliest selectable date (ISO). */
+  minDate: IsoDate;
+  /** Latest selectable date (ISO). */
+  maxDate: IsoDate;
+  /** Currently selected dates (ISO). */
+  value: IsoDate[];
+  /** Called with the next selection when the user taps a day. */
+  onChange: (next: IsoDate[]) => void;
+  /** Optional initial visible month. Defaults to the month of `minDate`. */
+  initialMonth?: { year: number; month1: number };
+}
+
+/**
+ * Mobile-first multi-select month calendar. Days outside `[minDate, maxDate]`
+ * or outside the visible month are muted / non-interactive.
+ */
+export function MonthCalendar({
+  minDate,
+  maxDate,
+  value,
+  onChange,
+  initialMonth,
+}: MonthCalendarProps) {
+  const [{ year, month1 }, setMonth] = useState(() => {
+    if (initialMonth) return initialMonth;
+    const today = todayIso();
+    // Snap the initial view to the range if today falls outside it.
+    if (compareIso(today, minDate) < 0) return monthOf(minDate);
+    if (compareIso(today, maxDate) > 0) return monthOf(maxDate);
+    return monthOf(today);
+  });
+
+  const selected = useMemo(() => new Set(value), [value]);
+  const cells = useMemo(() => monthGrid(year, month1, 0), [year, month1]);
+
+  const canGoPrev = compareIso(
+    `${year}-${String(month1).padStart(2, "0")}-01`,
+    minDate.slice(0, 7) + "-01",
+  ) > 0;
+  const nextMonth = addMonths(year, month1, 1);
+  const canGoNext = compareIso(
+    `${nextMonth.year}-${String(nextMonth.month1).padStart(2, "0")}-01`,
+    maxDate.slice(0, 7) + "-01",
+  ) <= 0;
+
+  function toggle(iso: IsoDate) {
+    if (selected.has(iso)) {
+      onChange(value.filter((d) => d !== iso));
+    } else {
+      onChange([...value, iso].sort());
+    }
+  }
+
+  return (
+    <div className="w-full">
+      <div className="mb-3 flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => setMonth((m) => addMonths(m.year, m.month1, -1))}
+          disabled={!canGoPrev}
+          aria-label="Previous month"
+          className="rounded-full px-3 py-2 text-lg text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-300"
+        >
+          ‹
+        </button>
+        <div className="text-base font-semibold text-slate-800">
+          {monthLabel(year, month1)}
+        </div>
+        <button
+          type="button"
+          onClick={() => setMonth((m) => addMonths(m.year, m.month1, 1))}
+          disabled={!canGoNext}
+          aria-label="Next month"
+          className="rounded-full px-3 py-2 text-lg text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-300"
+        >
+          ›
+        </button>
+      </div>
+
+      <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium uppercase tracking-wide text-slate-500">
+        {WEEKDAY_LABELS_SUN.map((w) => (
+          <div key={w} className="py-1">
+            {w}
+          </div>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-7 gap-1">
+        {cells.map((cell) => {
+          const inRange = isBetweenIso(cell.iso, minDate, maxDate);
+          const enabled = cell.inMonth && inRange;
+          const isSelected = enabled && selected.has(cell.iso);
+
+          const base =
+            "aspect-square flex items-center justify-center rounded-lg text-sm select-none transition-colors";
+          const stateClass = !cell.inMonth
+            ? "text-slate-300"
+            : !inRange
+              ? "text-slate-300 line-through"
+              : isSelected
+                ? "bg-indigo-600 text-white font-semibold shadow-sm hover:bg-indigo-500"
+                : "bg-slate-50 text-slate-800 hover:bg-slate-100 active:bg-slate-200";
+
+          return (
+            <button
+              key={cell.iso}
+              type="button"
+              disabled={!enabled}
+              onClick={() => enabled && toggle(cell.iso)}
+              className={`${base} ${stateClass} disabled:cursor-not-allowed`}
+              aria-pressed={isSelected}
+              aria-label={cell.iso}
+            >
+              {cell.day}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
