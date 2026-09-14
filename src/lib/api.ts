@@ -1,66 +1,88 @@
-// Typed frontend API client for the Moment MVP.
+// Typed frontend client for the AWA-35 Moment API.
 //
-// Talks to the AWA-35 endpoints by default. Set
-// `NEXT_PUBLIC_MOMENT_MOCK=1` to route calls through the in-browser mock
-// store instead (useful for a smoke test without a database).
+// Endpoint contract (snake_case JSON on the wire, YYYY-MM-DD calendar days):
+//
+//   POST  /api/moments                          -> { id, invite_token, invite_url }
+//   GET   /api/invite/:token                    -> { id, title, date_start, date_end }
+//   PUT   /api/invite/:token/availability       -> { participant_id, moment_id }
+//   GET   /api/invite/:token/intersection       -> { dates: IntersectionDate[] }
+//
+// The zod schemas for request bodies live in `src/lib/validators/moment.ts`
+// and are shared with the server; here we mirror only the response shapes
+// used by the frontend.
 
 import axios, { AxiosError } from "axios";
-import {
-  intersectionSchema,
-  momentSchema,
-  participantSchema,
-  type CreateMomentInput,
-  type Intersection,
-  type Moment,
-  type Participant,
-  type SubmitAvailabilityInput,
-} from "./schemas";
-import { mockApi } from "./mockStore";
-
-export const USE_MOCK = process.env.NEXT_PUBLIC_MOMENT_MOCK === "1";
+import type {
+  CreateMomentInput,
+  SubmitAvailabilityInput,
+} from "./validators/moment";
+import type { IntersectionDate } from "./intersection";
 
 const http = axios.create({
   baseURL: "/",
   headers: { "Content-Type": "application/json" },
 });
 
+// Response DTOs ------------------------------------------------------------
+
+export interface CreateMomentResponse {
+  id: string;
+  invite_token: string;
+  invite_url: string;
+}
+
+export interface MomentByInvite {
+  id: string;
+  title: string;
+  date_start: string; // YYYY-MM-DD
+  date_end: string;   // YYYY-MM-DD
+}
+
+export interface SubmitAvailabilityResponse {
+  participant_id: string;
+  moment_id: string;
+}
+
+export interface IntersectionResponse {
+  dates: IntersectionDate[];
+}
+
+// Error extraction ---------------------------------------------------------
+
 function extractError(err: unknown): Error {
   if (err instanceof AxiosError) {
-    const data = err.response?.data as { error?: string } | undefined;
-    return new Error(data?.error ?? err.message);
+    const data = err.response?.data as
+      | { error?: string; message?: string; issues?: { message: string }[] }
+      | undefined;
+    // Prefer the human-readable Zod issue if the backend returned one.
+    const issue = data?.issues?.[0]?.message;
+    return new Error(issue ?? data?.message ?? data?.error ?? err.message);
   }
   if (err instanceof Error) return err;
   return new Error("Request failed");
 }
 
+// Client -------------------------------------------------------------------
+
 export const api = {
-  async createMoment(input: CreateMomentInput): Promise<Moment> {
-    if (USE_MOCK) return mockApi.createMoment(input);
+  async createMoment(input: CreateMomentInput): Promise<CreateMomentResponse> {
     try {
-      const { data } = await http.post("/api/moments", input);
-      return momentSchema.parse(data);
-    } catch (err) {
-      throw extractError(err);
-    }
-  },
-
-  async getMoment(token: string): Promise<Moment> {
-    if (USE_MOCK) return mockApi.getMoment(token);
-    try {
-      const { data } = await http.get(`/api/moments/${encodeURIComponent(token)}`);
-      return momentSchema.parse(data);
-    } catch (err) {
-      throw extractError(err);
-    }
-  },
-
-  async getParticipant(token: string, participantId: string): Promise<Participant> {
-    if (USE_MOCK) return mockApi.getParticipant(token, participantId);
-    try {
-      const { data } = await http.get(
-        `/api/moments/${encodeURIComponent(token)}/participants/${encodeURIComponent(participantId)}`,
+      const { data } = await http.post<CreateMomentResponse>(
+        "/api/moments",
+        input,
       );
-      return participantSchema.parse(data);
+      return data;
+    } catch (err) {
+      throw extractError(err);
+    }
+  },
+
+  async getMoment(token: string): Promise<MomentByInvite> {
+    try {
+      const { data } = await http.get<MomentByInvite>(
+        `/api/invite/${encodeURIComponent(token)}`,
+      );
+      return data;
     } catch (err) {
       throw extractError(err);
     }
@@ -69,26 +91,24 @@ export const api = {
   async submitAvailability(
     token: string,
     input: SubmitAvailabilityInput,
-  ): Promise<Participant> {
-    if (USE_MOCK) return mockApi.submitAvailability(token, input);
+  ): Promise<SubmitAvailabilityResponse> {
     try {
-      const { data } = await http.post(
-        `/api/moments/${encodeURIComponent(token)}/participants`,
+      const { data } = await http.put<SubmitAvailabilityResponse>(
+        `/api/invite/${encodeURIComponent(token)}/availability`,
         input,
       );
-      return participantSchema.parse(data);
+      return data;
     } catch (err) {
       throw extractError(err);
     }
   },
 
-  async getIntersection(token: string): Promise<Intersection> {
-    if (USE_MOCK) return mockApi.getIntersection(token);
+  async getIntersection(token: string): Promise<IntersectionResponse> {
     try {
-      const { data } = await http.get(
-        `/api/moments/${encodeURIComponent(token)}/intersection`,
+      const { data } = await http.get<IntersectionResponse>(
+        `/api/invite/${encodeURIComponent(token)}/intersection`,
       );
-      return intersectionSchema.parse(data);
+      return data;
     } catch (err) {
       throw extractError(err);
     }
@@ -98,7 +118,5 @@ export const api = {
 // React Query key factories keep cache invalidation consistent.
 export const qk = {
   moment: (token: string) => ["moment", token] as const,
-  participant: (token: string, participantId: string) =>
-    ["moment", token, "participant", participantId] as const,
   intersection: (token: string) => ["moment", token, "intersection"] as const,
 };

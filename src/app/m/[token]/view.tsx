@@ -8,12 +8,13 @@ import { HeatmapCalendar } from "@/components/HeatmapCalendar";
 import { MonthCalendar } from "@/components/MonthCalendar";
 import { UnanimousChips } from "@/components/UnanimousChips";
 import { api, qk } from "@/lib/api";
-import { formatShortDate, monthOf } from "@/lib/date";
+import { formatShortDate, monthOf } from "@/lib/calendar";
 import {
-  getLocalParticipantId,
-  setLocalParticipantId,
+  getLocalParticipant,
+  setLocalParticipant,
+  type LocalParticipant,
 } from "@/lib/localParticipant";
-import type { SubmitAvailabilityInput } from "@/lib/schemas";
+import type { SubmitAvailabilityInput } from "@/lib/validators/moment";
 import { useUiStore } from "@/lib/uiStore";
 
 interface MomentViewProps {
@@ -31,20 +32,14 @@ export function MomentView({ token }: MomentViewProps) {
     retry: false,
   });
 
-  const [participantId, setParticipantId] = useState<string | null>(null);
+  // Local (returning-visitor) submission. Hydrated after mount so SSR and
+  // client agree; `hydrated` guards against the "no submission yet" flash.
+  const [local, setLocal] = useState<LocalParticipant | null>(null);
   const [hydrated, setHydrated] = useState(false);
-
   useEffect(() => {
-    setParticipantId(getLocalParticipantId(token));
+    setLocal(getLocalParticipant(token));
     setHydrated(true);
   }, [token]);
-
-  const participantQuery = useQuery({
-    queryKey: qk.participant(token, participantId ?? ""),
-    queryFn: () => api.getParticipant(token, participantId!),
-    enabled: Boolean(participantId),
-    retry: false,
-  });
 
   const intersectionQuery = useQuery({
     queryKey: qk.intersection(token),
@@ -52,51 +47,41 @@ export function MomentView({ token }: MomentViewProps) {
     enabled: momentQuery.isSuccess,
   });
 
-  // Local editing state.
+  // Local form state.
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
   const [dates, setDates] = useState<string[]>([]);
   const [formError, setFormError] = useState<string | null>(null);
 
-  // Whenever we (re)load the participant, seed the form with their data.
+  // Whenever the persisted local submission changes, seed the form with it.
   useEffect(() => {
-    if (participantQuery.data) {
-      setName(participantQuery.data.displayName);
-      setDates(participantQuery.data.dates);
+    if (local) {
+      setName(local.displayName);
+      setDates(local.dates);
     }
-  }, [participantQuery.data]);
+  }, [local]);
 
   const submitMutation = useMutation({
     mutationFn: (input: SubmitAvailabilityInput) =>
       api.submitAvailability(token, input),
-    onSuccess: (p) => {
-      setLocalParticipantId(token, p.id);
-      setParticipantId(p.id);
+    onSuccess: (resp, variables) => {
+      const record: LocalParticipant = {
+        participantId: resp.participant_id,
+        displayName: variables.display_name,
+        dates: variables.dates,
+      };
+      setLocalParticipant(token, record);
+      setLocal(record);
       setEditing(false);
-      queryClient.setQueryData(qk.participant(token, p.id), p);
       queryClient.invalidateQueries({ queryKey: qk.intersection(token) });
-      // If the id changed (fresh submit), the enabled participantQuery will
-      // now pick it up automatically on the next render.
     },
   });
 
   const mode: Mode = useMemo(() => {
-    if (!hydrated) return "loading";
-    if (momentQuery.isLoading) return "loading";
-    if (!momentQuery.data) return "loading";
-    if (!participantId) return "submit";
-    if (participantQuery.isLoading) return "loading";
-    if (!participantQuery.data) return "submit";
+    if (!hydrated || momentQuery.isLoading || !momentQuery.data) return "loading";
+    if (!local) return "submit";
     return editing ? "submit" : "results";
-  }, [
-    hydrated,
-    momentQuery.isLoading,
-    momentQuery.data,
-    participantId,
-    participantQuery.isLoading,
-    participantQuery.data,
-    editing,
-  ]);
+  }, [hydrated, momentQuery.isLoading, momentQuery.data, local, editing]);
 
   const openDate = useUiStore((s) => s.openDate);
   const closeDate = useUiStore((s) => s.closeDate);
@@ -105,7 +90,7 @@ export function MomentView({ token }: MomentViewProps) {
   const activeEntry = useMemo(() => {
     if (!selectedDate || !intersectionQuery.data) return null;
     return (
-      intersectionQuery.data.entries.find((e) => e.date === selectedDate) ??
+      intersectionQuery.data.dates.find((e) => e.date === selectedDate) ??
       null
     );
   }, [selectedDate, intersectionQuery.data]);
@@ -138,11 +123,17 @@ export function MomentView({ token }: MomentViewProps) {
       return;
     }
     submitMutation.mutate({
-      participantId: participantId ?? undefined,
-      displayName: trimmed,
+      display_name: trimmed,
       dates,
     });
   }
+
+  // Derived heatmap stats. The backend returns one entry per calendar day
+  // in [date_start, date_end] even when nobody has voted, so `total`
+  // (participants with SUBMITTED status) is consistent across every entry.
+  const intersectionDates = intersectionQuery.data?.dates ?? [];
+  const total = intersectionDates[0]?.total ?? 0;
+  const unanimous = intersectionDates.filter((e) => e.isUnanimous);
 
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 px-5 py-8 sm:py-12">
@@ -155,7 +146,7 @@ export function MomentView({ token }: MomentViewProps) {
             {moment.title}
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            {formatShortDate(moment.dateStart)} — {formatShortDate(moment.dateEnd)}
+            {formatShortDate(moment.date_start)} — {formatShortDate(moment.date_end)}
           </p>
         </div>
         <Link
@@ -186,6 +177,11 @@ export function MomentView({ token }: MomentViewProps) {
               maxLength={80}
               required
             />
+            {local && (
+              <p className="text-xs text-slate-500">
+                Keep the same name to update your existing submission.
+              </p>
+            )}
           </div>
 
           <div className="flex flex-col gap-2">
@@ -194,11 +190,11 @@ export function MomentView({ token }: MomentViewProps) {
             </label>
             <div className="rounded-xl border border-slate-200 bg-white p-3">
               <MonthCalendar
-                minDate={moment.dateStart}
-                maxDate={moment.dateEnd}
+                minDate={moment.date_start}
+                maxDate={moment.date_end}
                 value={dates}
                 onChange={setDates}
-                initialMonth={monthOf(moment.dateStart)}
+                initialMonth={monthOf(moment.date_start)}
               />
             </div>
             <div className="text-xs text-slate-500">
@@ -215,16 +211,14 @@ export function MomentView({ token }: MomentViewProps) {
           )}
 
           <div className="flex flex-col gap-2 sm:flex-row">
-            {participantQuery.data && (
+            {local && (
               <button
                 type="button"
                 onClick={() => {
                   setEditing(false);
                   setFormError(null);
-                  if (participantQuery.data) {
-                    setName(participantQuery.data.displayName);
-                    setDates(participantQuery.data.dates);
-                  }
+                  setName(local.displayName);
+                  setDates(local.dates);
                 }}
                 className="flex-1 rounded-xl bg-slate-100 py-3 text-sm font-medium text-slate-700 hover:bg-slate-200"
               >
@@ -238,7 +232,7 @@ export function MomentView({ token }: MomentViewProps) {
             >
               {submitMutation.isPending
                 ? "Saving…"
-                : participantQuery.data
+                : local
                   ? "Save changes"
                   : "Submit availability"}
             </button>
@@ -250,22 +244,18 @@ export function MomentView({ token }: MomentViewProps) {
         <>
           <section className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <ResultsHeader
-              total={intersectionQuery.data.total}
-              unanimousCount={
-                intersectionQuery.data.entries.filter((e) => e.isUnanimous).length
-              }
+              total={total}
+              unanimousCount={unanimous.length}
             />
             <UnanimousChips
-              dates={intersectionQuery.data.entries
-                .filter((e) => e.isUnanimous)
-                .map((e) => e.date)}
+              dates={unanimous.map((e) => e.date)}
               onSelect={(d) => openDate(d)}
             />
             <HeatmapCalendar
-              minDate={moment.dateStart}
-              maxDate={moment.dateEnd}
-              entries={intersectionQuery.data.entries}
-              total={intersectionQuery.data.total}
+              minDate={moment.date_start}
+              maxDate={moment.date_end}
+              entries={intersectionDates}
+              total={total}
               onSelectDate={(d) => openDate(d)}
             />
           </section>
@@ -276,9 +266,8 @@ export function MomentView({ token }: MomentViewProps) {
                 Your submission
               </div>
               <div className="text-sm text-slate-800">
-                {participantQuery.data?.displayName} —{" "}
-                {participantQuery.data?.dates.length ?? 0} day
-                {(participantQuery.data?.dates.length ?? 0) === 1 ? "" : "s"}
+                {local?.displayName} — {local?.dates.length ?? 0} day
+                {(local?.dates.length ?? 0) === 1 ? "" : "s"}
               </div>
             </div>
             <button

@@ -10,13 +10,13 @@ import {
   monthOf,
   WEEKDAY_LABELS_SUN,
   type IsoDate,
-} from "@/lib/date";
-import type { IntersectionEntry } from "@/lib/schemas";
+} from "@/lib/calendar";
+import type { IntersectionDate } from "@/lib/intersection";
 
 interface HeatmapCalendarProps {
   minDate: IsoDate;
   maxDate: IsoDate;
-  entries: IntersectionEntry[];
+  entries: IntersectionDate[];
   /** Total submitted participants (may be 0). */
   total: number;
   /** Called when a day cell with any data is tapped. */
@@ -36,7 +36,7 @@ export function HeatmapCalendar({
   onSelectDate,
 }: HeatmapCalendarProps) {
   const byDate = useMemo(() => {
-    const m = new Map<string, IntersectionEntry>();
+    const m = new Map<string, IntersectionDate>();
     for (const e of entries) m.set(e.date, e);
     return m;
   }, [entries]);

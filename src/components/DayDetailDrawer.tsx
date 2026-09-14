@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect } from "react";
-import { formatLongDate } from "@/lib/date";
-import type { IntersectionEntry } from "@/lib/schemas";
+import { formatLongDate } from "@/lib/calendar";
+import type { IntersectionDate } from "@/lib/intersection";
 
 interface DayDetailDrawerProps {
-  entry: IntersectionEntry | null;
+  entry: IntersectionDate | null;
   onClose: () => void;
   onEdit: () => void;
 }
@@ -88,7 +88,7 @@ export function DayDetailDrawer({ entry, onClose, onEdit }: DayDetailDrawerProps
           <NameList
             title="Unavailable"
             emptyLabel={entry.total === 0 ? "No submissions yet" : "Everyone is in"}
-            names={entry.nonVoters ?? []}
+            names={entry.nonVoters}
             tone="muted"
           />
         </div>

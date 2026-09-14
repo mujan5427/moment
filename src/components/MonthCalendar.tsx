@@ -11,7 +11,7 @@ import {
   todayIso,
   WEEKDAY_LABELS_SUN,
   type IsoDate,
-} from "@/lib/date";
+} from "@/lib/calendar";
 
 interface MonthCalendarProps {
   /** Earliest selectable date (ISO). */

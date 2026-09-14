@@ -1,6 +1,6 @@
 "use client";
 
-import { formatShortDate, type IsoDate } from "@/lib/date";
+import { formatShortDate, type IsoDate } from "@/lib/calendar";
 
 interface UnanimousChipsProps {
   dates: IsoDate[];

@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { IsoDate } from "./date";
+import type { IsoDate } from "./calendar";
 
 // Lightweight UI-only store. Server state stays in React Query.
 interface UiState {

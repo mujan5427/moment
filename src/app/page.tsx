@@ -2,36 +2,36 @@
 
 import { useMutation } from "@tanstack/react-query";
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import { api, USE_MOCK } from "@/lib/api";
-import { addDaysIso, todayIso } from "@/lib/date";
-import type { CreateMomentInput, Moment } from "@/lib/schemas";
-import { createMomentInputSchema } from "@/lib/schemas";
+import { useState } from "react";
+import { api, type CreateMomentResponse } from "@/lib/api";
+import { addDaysIso, todayIso } from "@/lib/calendar";
+import {
+  createMomentSchema,
+  type CreateMomentInput,
+} from "@/lib/validators/moment";
 
 export default function HomePage() {
   const [title, setTitle] = useState("");
   const [dateStart, setDateStart] = useState(() => todayIso());
   const [dateEnd, setDateEnd] = useState(() => addDaysIso(todayIso(), 13));
   const [formError, setFormError] = useState<string | null>(null);
-  const [created, setCreated] = useState<Moment | null>(null);
+  const [created, setCreated] = useState<
+    (CreateMomentResponse & { title: string; date_start: string; date_end: string }) | null
+  >(null);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
-
-  const inviteUrl = useMemo(() => {
-    if (!created) return "";
-    if (typeof window !== "undefined") {
-      return `${window.location.origin}/m/${created.token}`;
-    }
-    return `/m/${created.token}`;
-  }, [created]);
 
   const createMutation = useMutation({
     mutationFn: (input: CreateMomentInput) => api.createMoment(input),
-    onSuccess: async (moment) => {
-      setCreated(moment);
+    onSuccess: async (moment, variables) => {
+      setCreated({
+        ...moment,
+        title: variables.title,
+        date_start: variables.date_start,
+        date_end: variables.date_end,
+      });
       try {
-        const url = `${window.location.origin}/m/${moment.token}`;
         if (navigator.clipboard?.writeText) {
-          await navigator.clipboard.writeText(url);
+          await navigator.clipboard.writeText(moment.invite_url);
           setCopyState("copied");
         }
       } catch {
@@ -41,9 +41,9 @@ export default function HomePage() {
   });
 
   async function copyLink() {
-    if (!inviteUrl) return;
+    if (!created) return;
     try {
-      await navigator.clipboard.writeText(inviteUrl);
+      await navigator.clipboard.writeText(created.invite_url);
       setCopyState("copied");
     } catch {
       setCopyState("error");
@@ -53,10 +53,10 @@ export default function HomePage() {
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setFormError(null);
-    const parsed = createMomentInputSchema.safeParse({
+    const parsed = createMomentSchema.safeParse({
       title,
-      dateStart,
-      dateEnd,
+      date_start: dateStart,
+      date_end: dateEnd,
     });
     if (!parsed.success) {
       setFormError(parsed.error.issues[0]?.message ?? "Invalid input");
@@ -74,7 +74,7 @@ export default function HomePage() {
             {created.title}
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            {created.dateStart} → {created.dateEnd}
+            {created.date_start} → {created.date_end}
           </p>
         </header>
 
@@ -85,7 +85,7 @@ export default function HomePage() {
           <div className="mt-2 flex items-center gap-2">
             <input
               readOnly
-              value={inviteUrl}
+              value={created.invite_url}
               onFocus={(e) => e.currentTarget.select()}
               className="flex-1 truncate rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800"
             />
@@ -110,7 +110,7 @@ export default function HomePage() {
 
         <div className="flex flex-col gap-2 sm:flex-row">
           <Link
-            href={`/m/${created.token}`}
+            href={`/m/${created.invite_token}`}
             className="flex-1 rounded-xl bg-slate-900 py-3 text-center text-sm font-medium text-white hover:bg-slate-800"
           >
             Open the moment
@@ -141,11 +141,6 @@ export default function HomePage() {
           Find a date that works for everyone. No login — just create a moment,
           share the link, and see the overlap.
         </p>
-        {USE_MOCK && (
-          <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 ring-1 ring-amber-200">
-            Running in mock mode — data lives in this browser only.
-          </p>
-        )}
       </header>
 
       <form
@@ -163,7 +158,7 @@ export default function HomePage() {
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Team offsite, Sunday brunch, board game night…"
             className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-            maxLength={120}
+            maxLength={200}
             required
           />
         </div>
