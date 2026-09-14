@@ -80,6 +80,94 @@ npm run dev
 - App: <http://localhost:3000>
 - Health check: <http://localhost:3000/api/health> → `{ "ok": true }`
 
+## API (AWA-35)
+
+All JSON payloads use `snake_case` for the fields listed below. Dates are
+`YYYY-MM-DD` strings (no time zone).
+
+### `POST /api/moments`
+
+Create a new Moment and its shared invite token.
+
+```json
+{ "title": "Team offsite", "date_start": "2026-10-01", "date_end": "2026-10-07" }
+```
+
+Response `201`:
+
+```json
+{
+  "id": "clx…",
+  "invite_token": "V1StGXR8_Z5jdHi6B-myT",
+  "invite_url": "http://localhost:3000/m/V1StGXR8_Z5jdHi6B-myT"
+}
+```
+
+Returns `400` when the body fails Zod validation or when
+`date_start > date_end`.
+
+### `GET /api/invite/:token`
+
+Look up a Moment by its invite token.
+
+```json
+{ "id": "clx…", "title": "Team offsite", "date_start": "2026-10-01", "date_end": "2026-10-07" }
+```
+
+Returns `404` when the token is unknown.
+
+### `PUT /api/invite/:token/availability`
+
+Submit (or resubmit) a participant's availability. Matching is by
+`display_name` scoped to the Moment: submitting again with the same name
+overwrites the previous selection. Status is set to `SUBMITTED`.
+
+```json
+{
+  "display_name": "Ann",
+  "timezone": "Asia/Taipei",
+  "dates": ["2026-10-02", "2026-10-03"]
+}
+```
+
+Response:
+
+```json
+{ "participant_id": "clx…", "moment_id": "clx…" }
+```
+
+Returns `400` when the name or `dates` array is empty or when any date
+falls outside `[date_start, date_end]`. Returns `404` when the token is
+unknown.
+
+### `GET /api/invite/:token/intersection`
+
+Aggregate submitted availability across every calendar date in the Moment
+range.
+
+```json
+{
+  "dates": [
+    {
+      "date": "2026-10-01",
+      "count": 2,
+      "total": 3,
+      "isUnanimous": false,
+      "voters": ["Ann", "Bo"],
+      "nonVoters": ["Cy"]
+    }
+  ]
+}
+```
+
+- `total` — participants with status `SUBMITTED`.
+- `count` — `voters.length`.
+- `isUnanimous` — `total > 0 && count === total`.
+
+When nobody has submitted yet every date is returned with `count: 0`,
+empty `voters`/`nonVoters`, and `isUnanimous: false`. Returns `404` when
+the token is unknown.
+
 ## Scripts
 
 | Script                          | What it does                                          |
@@ -89,6 +177,7 @@ npm run dev
 | `npm run start`                 | Run the production build.                             |
 | `npm run lint`                  | ESLint (Next.js config).                              |
 | `npm run typecheck`             | `tsc --noEmit`.                                       |
+| `npm test`                      | Run unit tests (Node's built-in test runner).         |
 | `npm run prisma:generate`       | Regenerate the Prisma client.                         |
 | `npm run prisma:migrate`        | Create + apply a migration in dev.                    |
 | `npm run prisma:migrate:deploy` | Apply pending migrations (CI / production).           |
@@ -122,9 +211,8 @@ src/
 - All dates are `@db.Date` (day-precision, no time zone). Serialize as
   `YYYY-MM-DD` strings across the API boundary to avoid TZ drift.
 
-## Out of scope for AWA-34
+## Out of scope for AWA-34 / AWA-35
 
 - Vercel / hosting configuration
-- Moment / Participant / Availability APIs (AWA-35)
 - Calendar UI (AWA-37)
 - Auth
