@@ -1,53 +1,52 @@
 import { NextResponse } from "next/server";
 import { nanoid } from "nanoid";
-import { ZodError } from "zod";
+
 import { prisma } from "@/lib/prisma";
-import { createMomentInputSchema } from "@/lib/schemas";
-import { dateToIso, isoToDate } from "@/lib/serialize";
+import { publicEnv } from "@/lib/env";
+import { parseIsoDate } from "@/lib/dates";
+import { createMomentSchema } from "@/lib/validators/moment";
+import { badRequest, validationError } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 
-export async function POST(req: Request) {
-  let body: unknown;
+export async function POST(request: Request) {
+  let json: unknown;
   try {
-    body = await req.json();
+    json = await request.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    return badRequest("request body must be valid JSON");
   }
 
-  const parsed = createMomentInputSchema.safeParse(body);
+  const parsed = createMomentSchema.safeParse(json);
   if (!parsed.success) {
-    return NextResponse.json(
-      { error: parsed.error.issues[0]?.message ?? "Invalid input" },
-      { status: 400 },
-    );
+    return validationError(parsed.error);
   }
 
-  try {
-    const moment = await prisma.moment.create({
-      data: {
-        title: parsed.data.title,
-        dateStart: isoToDate(parsed.data.dateStart),
-        dateEnd: isoToDate(parsed.data.dateEnd),
-        inviteToken: nanoid(21),
-      },
-    });
-    return NextResponse.json(
-      {
-        id: moment.id,
-        title: moment.title,
-        dateStart: dateToIso(moment.dateStart),
-        dateEnd: dateToIso(moment.dateEnd),
-        token: moment.inviteToken,
-        createdAt: moment.createdAt.toISOString(),
-      },
-      { status: 201 },
-    );
-  } catch (err) {
-    if (err instanceof ZodError) {
-      return NextResponse.json({ error: err.issues[0]?.message }, { status: 400 });
-    }
-    console.error("[POST /api/moments]", err);
-    return NextResponse.json({ error: "Failed to create moment" }, { status: 500 });
-  }
+  const { title, date_start, date_end } = parsed.data;
+
+  // 21 chars of nanoid alphabet gives ~149 bits of entropy, which is
+  // comfortably unguessable for a shared invite link.
+  const inviteToken = nanoid(21);
+
+  const moment = await prisma.moment.create({
+    data: {
+      title,
+      dateStart: parseIsoDate(date_start),
+      dateEnd: parseIsoDate(date_end),
+      inviteToken,
+    },
+    select: { id: true, inviteToken: true },
+  });
+
+  const inviteUrl = `${publicEnv.appUrl.replace(/\/$/u, "")}/m/${moment.inviteToken}`;
+
+  return NextResponse.json(
+    {
+      id: moment.id,
+      invite_token: moment.inviteToken,
+      invite_url: inviteUrl,
+    },
+    { status: 201 },
+  );
 }

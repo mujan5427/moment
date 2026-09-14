@@ -80,6 +80,94 @@ npm run dev
 - App: <http://localhost:3000>
 - Health check: <http://localhost:3000/api/health> → `{ "ok": true }`
 
+## API (AWA-35)
+
+All JSON payloads use `snake_case` for the fields listed below. Dates are
+`YYYY-MM-DD` strings (no time zone).
+
+### `POST /api/moments`
+
+Create a new Moment and its shared invite token.
+
+```json
+{ "title": "Team offsite", "date_start": "2026-10-01", "date_end": "2026-10-07" }
+```
+
+Response `201`:
+
+```json
+{
+  "id": "clx…",
+  "invite_token": "V1StGXR8_Z5jdHi6B-myT",
+  "invite_url": "http://localhost:3000/m/V1StGXR8_Z5jdHi6B-myT"
+}
+```
+
+Returns `400` when the body fails Zod validation or when
+`date_start > date_end`.
+
+### `GET /api/invite/:token`
+
+Look up a Moment by its invite token.
+
+```json
+{ "id": "clx…", "title": "Team offsite", "date_start": "2026-10-01", "date_end": "2026-10-07" }
+```
+
+Returns `404` when the token is unknown.
+
+### `PUT /api/invite/:token/availability`
+
+Submit (or resubmit) a participant's availability. Matching is by
+`display_name` scoped to the Moment: submitting again with the same name
+overwrites the previous selection. Status is set to `SUBMITTED`.
+
+```json
+{
+  "display_name": "Ann",
+  "timezone": "Asia/Taipei",
+  "dates": ["2026-10-02", "2026-10-03"]
+}
+```
+
+Response:
+
+```json
+{ "participant_id": "clx…", "moment_id": "clx…" }
+```
+
+Returns `400` when the name or `dates` array is empty or when any date
+falls outside `[date_start, date_end]`. Returns `404` when the token is
+unknown.
+
+### `GET /api/invite/:token/intersection`
+
+Aggregate submitted availability across every calendar date in the Moment
+range.
+
+```json
+{
+  "dates": [
+    {
+      "date": "2026-10-01",
+      "count": 2,
+      "total": 3,
+      "isUnanimous": false,
+      "voters": ["Ann", "Bo"],
+      "nonVoters": ["Cy"]
+    }
+  ]
+}
+```
+
+- `total` — participants with status `SUBMITTED`.
+- `count` — `voters.length`.
+- `isUnanimous` — `total > 0 && count === total`.
+
+When nobody has submitted yet every date is returned with `count: 0`,
+empty `voters`/`nonVoters`, and `isUnanimous: false`. Returns `404` when
+the token is unknown.
+
 ## Scripts
 
 | Script                          | What it does                                          |
@@ -89,130 +177,96 @@ npm run dev
 | `npm run start`                 | Run the production build.                             |
 | `npm run lint`                  | ESLint (Next.js config).                              |
 | `npm run typecheck`             | `tsc --noEmit`.                                       |
+| `npm test`                      | Run unit tests (Node's built-in test runner).         |
 | `npm run prisma:generate`       | Regenerate the Prisma client.                         |
 | `npm run prisma:migrate`        | Create + apply a migration in dev.                    |
 | `npm run prisma:migrate:deploy` | Apply pending migrations (CI / production).           |
 | `npm run prisma:studio`         | Open Prisma Studio.                                   |
 
 ## Project layout
+## Project layout
 
 ```
 prisma/
-  schema.prisma            Prisma models + datasource (url + directUrl)
-  migrations/              SQL migrations (initial migration committed)
+  schema.prisma                              Prisma models + datasource (url + directUrl)
+  migrations/                                SQL migrations
 src/
   app/
-    layout.tsx             Root layout + Tailwind base styles
-    page.tsx               Placeholder landing page
-    globals.css            Tailwind entry (`@import "tailwindcss";`)
-    api/health/route.ts    GET /api/health -> { ok: true }
+    layout.tsx                               Root layout + Providers (React Query)
+    page.tsx                                 Create-moment page (/)
+    globals.css                              Tailwind entry
+    m/[token]/
+      page.tsx                               Route entry
+      view.tsx                               Client view (submit / results)
+    api/
+      health/route.ts                        GET /api/health
+      moments/route.ts                       POST /api/moments
+      invite/[token]/
+        route.ts                             GET  /api/invite/:token
+        availability/route.ts                PUT  /api/invite/:token/availability
+        intersection/route.ts                GET  /api/invite/:token/intersection
+  components/
+    Providers.tsx                            React Query provider
+    MonthCalendar.tsx                        Multi-select month picker (input)
+    HeatmapCalendar.tsx                      Result heatmap + legend
+    DayDetailDrawer.tsx                      Bottom-sheet voter / non-voter list
+    UnanimousChips.tsx                       Quick chips for unanimous dates
   lib/
-    prisma.ts              PrismaClient singleton (safe under Next.js HMR)
-    env.ts                 Zod-validated server env accessor
+    prisma.ts                                PrismaClient singleton (safe under Next.js HMR)
+    env.ts                                   Zod-validated server env accessor
+    dates.ts                                 Server date helpers (UTC-midnight, ISO round-trip)
+    http.ts                                  400 / 404 JSON envelopes for route handlers
+    validators/moment.ts                     Zod schemas for create / submit endpoints
+    intersection.ts                          Pure aggregation for the intersection route
+    api.ts                                   Typed axios client for the FE (talks to the API above)
+    calendar.ts                              UI-only calendar helpers (month grid, day math)
+    localParticipant.ts                      Per-token participant identity in localStorage
+    uiStore.ts                               Zustand UI store (selected day)
 ```
 
-## Routes (AWA-37)
+## Frontend (AWA-37)
 
 Pages (App Router, mobile-first):
 
-| Route          | What it does                                                                                              |
-| -------------- | --------------------------------------------------------------------------------------------------------- |
-| `/`            | Create a moment — activity title + votable date range. On submit, the invite link is shown and copied.    |
-| `/m/[token]`   | If you haven't submitted yet: display name + multi-select month calendar. Otherwise: intersection heatmap. |
+| Route          | Behavior                                                                                                                                                        |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`            | Activity title + votable date range → creates the moment (`POST /api/moments`), shows the returned `invite_url` and copies it to the clipboard.                 |
+| `/m/[token]`   | If this browser has no submission for this token → display name + multi-select month calendar → submit. Otherwise → intersection heatmap on the same route.     |
 
-Result view (`/m/[token]`):
+Result view rules (`/m/[token]`):
 
-- Heatmap month calendar with the votable range enforced.
-- Unanimous days use the strongest emerald tone plus a ★ corner badge.
-- Partial days use a lighter emerald ramp plus an `n/total` corner badge.
-- Empty days stay blank.
-- A legend, plus optional "Works for everyone" chips for quick access to unanimous dates.
-- Tap any day with data → bottom sheet (drawer on mobile, centered modal on
-  desktop) listing **Available** voters (display names) and **Unavailable**
-  submitters. Actions: close, edit my dates.
-- Returning to the same `/m/:token` in the same browser rehydrates your
-  submission (via `localStorage`) so you can re-view results or edit dates.
+- Heatmap month calendar spans the moment's `[date_start, date_end]`.
+- Unanimous days (`isUnanimous`): strongest emerald tone + ★ corner badge.
+- Partial days: emerald ramp (three tones by `count/total`) + `n/total` corner badge.
+- Empty days: blank slate cell.
+- Legend included, plus optional "Works for everyone" chips linking to unanimous dates.
+- Tapping any day with data opens a bottom sheet (mobile) / centered modal (desktop) listing **Available** voters and **Unavailable** submitters by display name, with Close and "Edit my dates" actions.
+- Returning to the same `/m/:token` in the same browser rehydrates the user's submission via `localStorage` so they can re-view the results or edit. Because the AWA-35 backend upserts a `Participant` by `(momentId, displayName)`, the client re-submits with the same `display_name` to update the same server-side row.
 
-### API contract (AWA-35, aligned)
+The frontend talks to the AWA-35 endpoints listed above through a typed axios client in `src/lib/api.ts`. Zod is used to validate request bodies (via `src/lib/validators/moment.ts`) before they leave the browser.
 
-All dates are `YYYY-MM-DD` strings. Types live in `src/lib/schemas.ts`.
-
-| Method | Path                                                       | Purpose                                                                                                            |
-| ------ | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `POST` | `/api/moments`                                             | Create a moment. Body: `{ title, dateStart, dateEnd }`. Returns the moment with its `token` (invite).              |
-| `GET`  | `/api/moments/:token`                                      | Fetch moment metadata by invite token.                                                                             |
-| `POST` | `/api/moments/:token/participants`                         | Create or update a participant. Body: `{ participantId?, displayName, dates[] }`. Returns the participant.         |
-| `GET`  | `/api/moments/:token/participants/:participantId`          | Fetch a specific participant (used to rehydrate the local user).                                                   |
-| `GET`  | `/api/moments/:token/intersection`                         | `{ total, entries: { date, count, total, isUnanimous, voters[], nonVoters[] }[] }`. Returns only days with voters. |
-
-The frontend talks to these through a typed axios client in
-`src/lib/api.ts`. Setting `NEXT_PUBLIC_MOMENT_MOCK=1` swaps the transport
-for an in-browser mock (`src/lib/mockStore.ts`) that persists to
-`localStorage` — useful for smoke testing without a database.
-
-### Frontend layout
-
-```
-src/
-  app/
-    layout.tsx                            Root layout + Providers
-    page.tsx                              Create moment
-    m/[token]/
-      page.tsx                            Route entry
-      view.tsx                            Client view (submit / results)
-    api/
-      health/route.ts
-      moments/
-        route.ts                          POST create
-        [token]/
-          route.ts                        GET by invite token
-          intersection/route.ts           GET overlap
-          participants/
-            route.ts                      POST submit / update
-            [participantId]/route.ts      GET participant
-  components/
-    Providers.tsx                         React Query provider
-    MonthCalendar.tsx                     Multi-select month calendar (input)
-    HeatmapCalendar.tsx                   Result heatmap + legend
-    DayDetailDrawer.tsx                   Bottom-sheet voter/non-voter list
-    UnanimousChips.tsx                    Quick chips for unanimous dates
-  lib/
-    api.ts                                Typed API client (+ mock fallback)
-    date.ts                               YYYY-MM-DD helpers, month grids
-    localParticipant.ts                   `token → participantId` in localStorage
-    mockStore.ts                          In-browser mock backend
-    schemas.ts                            Zod schemas (DTOs + inputs)
-    serialize.ts                          Prisma `@db.Date` <-> ISO conversion
-    uiStore.ts                            Zustand UI store (selected day)
-```
-
-### Running the frontend locally
-
-With a database:
+### Running the create → vote → heatmap → drawer flow
 
 ```bash
 npm install
-cp .env.example .env    # fill in DATABASE_URL / DIRECT_URL / NEXT_PUBLIC_APP_URL
-npm run prisma:migrate  # apply the initial migration
-npm run dev
+cp .env.example .env       # fill DATABASE_URL / DIRECT_URL / NEXT_PUBLIC_APP_URL
+npm run prisma:migrate     # apply the initial migration
+npm run dev                # http://localhost:3000
 ```
 
-Without a database (mock mode, data lives only in the browser):
+1. Open <http://localhost:3000> as the organizer, enter a title and date
+   range, and submit. The invite URL is displayed and auto-copied.
+2. Open the copied `/m/<token>` link in a different browser (or an
+   incognito window) as the first voter: enter a name, tap available days,
+   submit. The same route now shows the heatmap.
+3. Repeat step 2 from a third browser as another voter to build the
+   heatmap. Days everyone picked flip to the unanimous style; partial
+   days show an `n/total` badge; days nobody picked stay blank.
+4. Tap any day with data to open the drawer with the `voters` and
+   `nonVoters` name lists. "Edit my dates" re-opens the form seeded with
+   the current user's submission.
 
-```bash
-npm install
-NEXT_PUBLIC_MOMENT_MOCK=1 NEXT_PUBLIC_APP_URL=http://localhost:3000 npm run dev
-```
-
-Then:
-
-1. Open `/`, create a moment, copy the invite link.
-2. Open the link in another browser / incognito window, enter a name,
-   pick some days, submit.
-3. Repeat from a third browser to see the heatmap fill in. Tap any day
-   to see who's in and who isn't.
-
-## Out of scope for AWA-34 / AWA-37
+## Out of scope for AWA-34 / AWA-35 / AWA-37
 
 - Vercel / hosting configuration (AWA-36)
 - Auth, "my moments" list, real-time / WebSocket updates
