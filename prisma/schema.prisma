@@ -1,0 +1,64 @@
+// Prisma schema for the Moment MVP.
+//
+// Data model overview (date-only, no duration, no time slots):
+//   Moment            - a scheduling poll with a shared invite token
+//   Participant       - a person who joined via the invite link
+//   AvailabilityDate  - the concrete dates a participant said they are free
+//
+// Invite model: each Moment owns a single `inviteToken`. Anyone with the
+// link can open the Moment and, on submit, a Participant row is created
+// (or updated) along with their AvailabilityDate rows.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum ParticipantStatus {
+  PENDING
+  SUBMITTED
+}
+
+model Moment {
+  id           String        @id @default(cuid())
+  title        String
+  dateStart    DateTime      @db.Date
+  dateEnd      DateTime      @db.Date
+  inviteToken  String        @unique
+  createdAt    DateTime      @default(now())
+
+  participants Participant[]
+
+  @@index([inviteToken])
+}
+
+model Participant {
+  id          String            @id @default(cuid())
+  momentId    String
+  displayName String
+  timezone    String?
+  status      ParticipantStatus @default(PENDING)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  moment       Moment             @relation(fields: [momentId], references: [id], onDelete: Cascade)
+  availability AvailabilityDate[]
+
+  @@index([momentId])
+}
+
+model AvailabilityDate {
+  id            String   @id @default(cuid())
+  participantId String
+  date          DateTime @db.Date
+
+  participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  @@unique([participantId, date])
+  @@index([date])
+}

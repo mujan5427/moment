@@ -1,0 +1,18 @@
+import { PrismaClient } from "@prisma/client";
+
+// Reuse a single PrismaClient across hot reloads in development so we do not
+// exhaust the Supabase connection pool. In production we get a fresh instance
+// per server instance, which is what we want.
+const globalForPrisma = globalThis as unknown as {
+  prisma: PrismaClient | undefined;
+};
+
+export const prisma =
+  globalForPrisma.prisma ??
+  new PrismaClient({
+    log: process.env.NODE_ENV === "development" ? ["query", "error", "warn"] : ["error"],
+  });
+
+if (process.env.NODE_ENV !== "production") {
+  globalForPrisma.prisma = prisma;
+}
