@@ -184,35 +184,90 @@ the token is unknown.
 | `npm run prisma:studio`         | Open Prisma Studio.                                   |
 
 ## Project layout
+## Project layout
 
 ```
 prisma/
-  schema.prisma            Prisma models + datasource (url + directUrl)
-  migrations/              SQL migrations (initial migration committed)
+  schema.prisma                              Prisma models + datasource (url + directUrl)
+  migrations/                                SQL migrations
 src/
   app/
-    layout.tsx             Root layout + Tailwind base styles
-    page.tsx               Placeholder landing page
-    globals.css            Tailwind entry (`@import "tailwindcss";`)
-    api/health/route.ts    GET /api/health -> { ok: true }
+    layout.tsx                               Root layout + Providers (React Query)
+    page.tsx                                 Create-moment page (/)
+    globals.css                              Tailwind entry
+    m/[token]/
+      page.tsx                               Route entry
+      view.tsx                               Client view (submit / results)
+    api/
+      health/route.ts                        GET /api/health
+      moments/route.ts                       POST /api/moments
+      invite/[token]/
+        route.ts                             GET  /api/invite/:token
+        availability/route.ts                PUT  /api/invite/:token/availability
+        intersection/route.ts                GET  /api/invite/:token/intersection
+  components/
+    Providers.tsx                            React Query provider
+    MonthCalendar.tsx                        Multi-select month picker (input)
+    HeatmapCalendar.tsx                      Result heatmap + legend
+    DayDetailDrawer.tsx                      Bottom-sheet voter / non-voter list
+    UnanimousChips.tsx                       Quick chips for unanimous dates
   lib/
-    prisma.ts              PrismaClient singleton (safe under Next.js HMR)
-    env.ts                 Zod-validated server env accessor
+    prisma.ts                                PrismaClient singleton (safe under Next.js HMR)
+    env.ts                                   Zod-validated server env accessor
+    dates.ts                                 Server date helpers (UTC-midnight, ISO round-trip)
+    http.ts                                  400 / 404 JSON envelopes for route handlers
+    validators/moment.ts                     Zod schemas for create / submit endpoints
+    intersection.ts                          Pure aggregation for the intersection route
+    api.ts                                   Typed axios client for the FE (talks to the API above)
+    calendar.ts                              UI-only calendar helpers (month grid, day math)
+    localParticipant.ts                      Per-token participant identity in localStorage
+    uiStore.ts                               Zustand UI store (selected day)
 ```
 
-## Notes for AWA-35 (backend) and AWA-37 (frontend)
+## Frontend (AWA-37)
 
-- Use `src/lib/prisma.ts` for all DB access; do not construct new
-  `PrismaClient` instances at request time.
-- Invite tokens: prefer `nanoid(21)` when creating a `Moment`.
-- Validate all request bodies with Zod. `src/lib/env.ts` shows the pattern.
-- Client state: `@tanstack/react-query` for server state, `zustand` for local
-  UI state, `axios` (or `fetch`) for transport. Nothing is wired yet.
-- All dates are `@db.Date` (day-precision, no time zone). Serialize as
-  `YYYY-MM-DD` strings across the API boundary to avoid TZ drift.
+Pages (App Router, mobile-first):
 
-## Out of scope for AWA-34 / AWA-35
+| Route          | Behavior                                                                                                                                                        |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`            | Activity title + votable date range → creates the moment (`POST /api/moments`), shows the returned `invite_url` and copies it to the clipboard.                 |
+| `/m/[token]`   | If this browser has no submission for this token → display name + multi-select month calendar → submit. Otherwise → intersection heatmap on the same route.     |
 
-- Vercel / hosting configuration
-- Calendar UI (AWA-37)
-- Auth
+Result view rules (`/m/[token]`):
+
+- Heatmap month calendar spans the moment's `[date_start, date_end]`.
+- Unanimous days (`isUnanimous`): strongest emerald tone + ★ corner badge.
+- Partial days: emerald ramp (three tones by `count/total`) + `n/total` corner badge.
+- Empty days: blank slate cell.
+- Legend included, plus optional "Works for everyone" chips linking to unanimous dates.
+- Tapping any day with data opens a bottom sheet (mobile) / centered modal (desktop) listing **Available** voters and **Unavailable** submitters by display name, with Close and "Edit my dates" actions.
+- Returning to the same `/m/:token` in the same browser rehydrates the user's submission via `localStorage` so they can re-view the results or edit. Because the AWA-35 backend upserts a `Participant` by `(momentId, displayName)`, the client re-submits with the same `display_name` to update the same server-side row.
+
+The frontend talks to the AWA-35 endpoints listed above through a typed axios client in `src/lib/api.ts`. Zod is used to validate request bodies (via `src/lib/validators/moment.ts`) before they leave the browser.
+
+### Running the create → vote → heatmap → drawer flow
+
+```bash
+npm install
+cp .env.example .env       # fill DATABASE_URL / DIRECT_URL / NEXT_PUBLIC_APP_URL
+npm run prisma:migrate     # apply the initial migration
+npm run dev                # http://localhost:3000
+```
+
+1. Open <http://localhost:3000> as the organizer, enter a title and date
+   range, and submit. The invite URL is displayed and auto-copied.
+2. Open the copied `/m/<token>` link in a different browser (or an
+   incognito window) as the first voter: enter a name, tap available days,
+   submit. The same route now shows the heatmap.
+3. Repeat step 2 from a third browser as another voter to build the
+   heatmap. Days everyone picked flip to the unanimous style; partial
+   days show an `n/total` badge; days nobody picked stay blank.
+4. Tap any day with data to open the drawer with the `voters` and
+   `nonVoters` name lists. "Edit my dates" re-opens the form seeded with
+   the current user's submission.
+
+## Out of scope for AWA-34 / AWA-35 / AWA-37
+
+- Vercel / hosting configuration (AWA-36)
+- Auth, "my moments" list, real-time / WebSocket updates
+- Time-of-day or duration selection
