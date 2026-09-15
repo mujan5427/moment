@@ -30,6 +30,7 @@ export const createMomentSchema = z
 export type CreateMomentInput = z.infer<typeof createMomentSchema>;
 
 export const submitAvailabilitySchema = z.object({
+  participant_id: z.string().trim().min(1).max(80).optional(),
   display_name: z.string().trim().min(1, "display_name is required").max(80),
   timezone: z.string().trim().min(1).max(80).optional(),
   dates: z.array(isoDateString).min(1, "dates must not be empty"),

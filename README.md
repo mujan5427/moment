@@ -24,7 +24,7 @@ Date-only availability. No durations, no time slots.
 | Model              | Fields                                                                                                                              | Notes                                                             |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | `Moment`           | `id` (cuid), `title`, `dateStart` (`@db.Date`), `dateEnd` (`@db.Date`), `inviteToken` (`@unique`), `createdAt`                      | The poll itself. Owns a single shared invite token.               |
-| `Participant`      | `id`, `momentId` (FK, cascade), `displayName`, `timezone?`, `status` (`PENDING` \| `SUBMITTED`), `createdAt`, `updatedAt`           | Created when someone submits via the invite link.                 |
+| `Participant`      | `id`, `momentId` (FK, cascade), `displayName`, `timezone?`, `status` (`PENDING` \| `SUBMITTED`), `createdAt`, `updatedAt`, `@@unique([momentId, displayName])` | Created when someone submits via the invite link. Display names are unique per Moment (AWA-41). |
 | `AvailabilityDate` | `id`, `participantId` (FK, cascade), `date` (`@db.Date`), `@@unique([participantId, date])`                                         | One row per free date per participant.                            |
 
 ### Invite model
@@ -119,16 +119,27 @@ Returns `404` when the token is unknown.
 ### `PUT /api/invite/:token/availability`
 
 Submit (or resubmit) a participant's availability. Matching is by
-`display_name` scoped to the Moment: submitting again with the same name
-overwrites the previous selection. Status is set to `SUBMITTED`.
+`participant_id` (returned from the first submission); display names are
+unique per Moment and must not be reused. Status is set to `SUBMITTED`.
 
 ```json
 {
+  "participant_id": "clx…",
   "display_name": "Ann",
   "timezone": "Asia/Taipei",
   "dates": ["2026-10-02", "2026-10-03"]
 }
 ```
+
+Body fields:
+
+- `display_name` (string, required) — the participant's display name.
+- `dates` (`YYYY-MM-DD[]`, required, non-empty) — the dates they are free.
+- `timezone` (string, optional) — participant timezone.
+- `participant_id` (string, optional) — when provided, updates that
+  existing participant instead of creating a new one. The client typically
+  stores the id returned from the first submission and resends it when
+  editing.
 
 Response:
 
@@ -136,9 +147,22 @@ Response:
 { "participant_id": "clx…", "moment_id": "clx…" }
 ```
 
-Returns `400` when the name or `dates` array is empty or when any date
-falls outside `[date_start, date_end]`. Returns `404` when the token is
-unknown.
+Errors:
+
+- `400` — the body fails Zod validation, `dates` is empty, or a date
+  falls outside `[date_start, date_end]`.
+- `404` `moment_not_found` — the invite token is unknown.
+- `404` `participant_not_found` — `participant_id` was provided but no
+  participant with that id exists on this Moment.
+- `409` `display_name_taken` — another participant in this Moment is
+  already using this `display_name`. Applies both when creating without
+  `participant_id` and when renaming an existing participant into a name
+  another participant already holds. The existing participant's data is
+  left unchanged.
+
+```json
+{ "error": "display_name_taken", "message": "…" }
+```
 
 ### `GET /api/invite/:token/intersection`
 
@@ -241,7 +265,7 @@ Result view rules (`/m/[token]`):
 - Empty days: blank slate cell.
 - Legend included, plus optional "Works for everyone" chips linking to unanimous dates.
 - Tapping any day with data opens a bottom sheet (mobile) / centered modal (desktop) listing **Available** voters and **Unavailable** submitters by display name, with Close and "Edit my dates" actions.
-- Returning to the same `/m/:token` in the same browser rehydrates the user's submission via `localStorage` so they can re-view the results or edit. Because the AWA-35 backend upserts a `Participant` by `(momentId, displayName)`, the client re-submits with the same `display_name` to update the same server-side row.
+- Returning to the same `/m/:token` in the same browser rehydrates the user's submission via `localStorage` so they can re-view the results or edit. When re-submitting, the client sends the previously returned `participant_id` so the backend updates the same row (AWA-41 — display names are unique per Moment, so name-based overwrite is no longer supported).
 
 The frontend talks to the AWA-35 endpoints listed above through a typed axios client in `src/lib/api.ts`. Zod is used to validate request bodies (via `src/lib/validators/moment.ts`) before they leave the browser.
 
