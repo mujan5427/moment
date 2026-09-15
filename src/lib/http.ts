@@ -22,3 +22,14 @@ export function badRequest(message: string) {
 export function notFound(message = "not_found") {
   return NextResponse.json({ error: message }, { status: 404 });
 }
+
+// 409 helper. Callers pass a stable `error` code plus a human-readable
+// `message`; extra fields (e.g. the id of the conflicting row) can be
+// merged via `extra`.
+export function conflict(
+  error: string,
+  message: string,
+  extra?: Record<string, unknown>,
+) {
+  return NextResponse.json({ error, message, ...extra }, { status: 409 });
+}

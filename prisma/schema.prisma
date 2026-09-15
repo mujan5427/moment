@@ -49,6 +49,7 @@ model Participant {
   moment       Moment             @relation(fields: [momentId], references: [id], onDelete: Cascade)
   availability AvailabilityDate[]
 
+  @@unique([momentId, displayName])
   @@index([momentId])
 }
 
