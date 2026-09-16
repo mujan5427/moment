@@ -26,8 +26,9 @@ interface HeatmapCalendarProps {
 
 /**
  * Result heatmap: month calendar with per-day styling driven by intersection
- * data. Unanimous days use the strongest green; partial days a green-family
- * ramp; empty days the subtle wash. Orange is reserved for user selection.
+ * data. Unanimous days use full brand orange + black label + red star; partial
+ * days an orange-family ramp; empty days the subtle wash. White-on-orange is
+ * reserved for the picking calendar.
  */
 export function HeatmapCalendar({
   minDate,
@@ -106,18 +107,17 @@ export function HeatmapCalendar({
           } else if (!inRange) {
             stateClass = "text-ink-45";
           } else if (entry?.isUnanimous) {
-            // Black label on #34C782 — white fails contrast on this green.
+            // Black label on #FF850E — white is reserved for picking / CTAs.
             stateClass =
-              "bg-success text-ink font-semibold hover:brightness-95";
+              "bg-heat text-ink font-semibold hover:brightness-95";
           } else if (hasData) {
-            // Secondary style, ramped by fraction of participants.
             const frac = entry ? entry.count / Math.max(entry.total, 1) : 0;
             const tone =
               frac >= 0.66
-                ? "bg-success-most text-success-ink hover:brightness-95"
+                ? "bg-heat-most text-heat-ink hover:brightness-95"
                 : frac >= 0.34
-                  ? "bg-success-some text-success-ink hover:brightness-95"
-                  : "bg-success-few text-success-ink hover:brightness-95";
+                  ? "bg-heat-some text-heat-ink hover:brightness-95"
+                  : "bg-heat-few text-heat-ink hover:brightness-95";
             stateClass = tone;
           } else {
             stateClass = "bg-subtle text-ink-45";
@@ -147,8 +147,14 @@ export function HeatmapCalendar({
                 </span>
               )}
               {entry?.isUnanimous && (
-                <span className="absolute -top-1 -right-1 rounded-full bg-surface px-1.5 py-0.5 text-[10px] font-bold leading-none text-success-ink shadow">
-                  ★
+                <span className="absolute -top-1 -right-1 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-surface shadow">
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="h-[11px] w-[11px] fill-star"
+                    aria-hidden="true"
+                  >
+                    <path d="M12 2.4l2.7 6.5 7 .6-5.3 4.6 1.6 6.8L12 17.6 5.9 20.9l1.6-6.8L2.2 9.5l7-.6L12 2.4z" />
+                  </svg>
                 </span>
               )}
             </button>
@@ -166,15 +172,15 @@ function Legend({ total }: { total: number }) {
   return (
     <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-ink-60">
       <span className="inline-flex items-center gap-1.5">
-        <span className="inline-block h-3 w-3 rounded-sm bg-success" />
+        <span className="inline-block h-3 w-3 rounded-sm bg-heat" />
         {t("unanimous", { total })}
       </span>
       <span className="inline-flex items-center gap-1.5">
-        <span className="inline-block h-3 w-3 rounded-sm bg-success-most" />
+        <span className="inline-block h-3 w-3 rounded-sm bg-heat-most" />
         {t("most")}
       </span>
       <span className="inline-flex items-center gap-1.5">
-        <span className="inline-block h-3 w-3 rounded-sm bg-success-some" />
+        <span className="inline-block h-3 w-3 rounded-sm bg-heat-some" />
         {t("some")}
       </span>
       <span className="inline-flex items-center gap-1.5">

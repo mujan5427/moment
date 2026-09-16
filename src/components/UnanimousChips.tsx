@@ -21,7 +21,7 @@ export function UnanimousChips({ dates, onSelect }: UnanimousChipsProps) {
             <button
               type="button"
               onClick={() => onSelect?.(d)}
-              className="rounded-full bg-success px-3 py-1 text-sm font-medium text-ink hover:brightness-95"
+              className="rounded-full bg-heat px-3 py-1 text-sm font-normal text-ink hover:brightness-95"
             >
               {formatShortDate(d, locale)}
             </button>
