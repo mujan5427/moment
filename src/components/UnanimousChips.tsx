@@ -10,8 +10,8 @@ interface UnanimousChipsProps {
 export function UnanimousChips({ dates, onSelect }: UnanimousChipsProps) {
   if (dates.length === 0) return null;
   return (
-    <div className="rounded-xl border border-success/30 bg-success-wash p-3">
-      <div className="eyebrow mb-2 text-success-ink">
+    <div className="rounded-xl border border-divider bg-subtle p-3">
+      <div className="eyebrow mb-2">
         Works for everyone
       </div>
       <ul className="flex flex-wrap gap-1.5">
