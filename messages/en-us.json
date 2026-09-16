@@ -1,0 +1,88 @@
+{
+  "meta": {
+    "title": "Moment",
+    "description": "Find a date that works for everyone."
+  },
+  "language": {
+    "label": "Language",
+    "zhTw": "中文",
+    "enUs": "EN"
+  },
+  "create": {
+    "title": "Moment",
+    "tagline": "Find a date that works for everyone. No login — just create a moment, share the link, and see the overlap.",
+    "what": "What are we planning?",
+    "placeholder": "Team offsite, Sunday brunch, board game night…",
+    "voteFrom": "Vote from",
+    "voteTo": "Vote to",
+    "submit": "Create moment & copy link",
+    "creating": "Creating…",
+    "created": "Moment created",
+    "share": "Share this link",
+    "copy": "Copy",
+    "copied": "Copied!",
+    "copyFailed": "Couldn't copy automatically. Select the link above and copy it.",
+    "noLoginHint": "There's no login. Anyone with the link can vote — keep the link so you can come back to check the results.",
+    "open": "Open the moment",
+    "another": "Create another",
+    "toastCopied": "Link copied"
+  },
+  "moment": {
+    "eyebrow": "Moment",
+    "newMoment": "New moment",
+    "loading": "Loading…",
+    "notFoundTitle": "Moment not found",
+    "notFoundDescription": "This invite link doesn't seem to work. Double-check the URL or ask whoever shared it.",
+    "createNew": "Create a new moment",
+    "displayName": "Your display name",
+    "displayNamePlaceholder": "e.g. Alex",
+    "keepSameName": "Keep the same name to update your existing submission.",
+    "tapDays": "Tap the days you're available",
+    "daysSelected": "{count, plural, =0 {No days selected yet.} one {# day selected.} other {# days selected.}}",
+    "nameRequired": "Enter your name so people know it's you.",
+    "datesRequired": "Pick at least one day you're available.",
+    "cancel": "Cancel",
+    "saving": "Saving…",
+    "saveChanges": "Save changes",
+    "submit": "Submit availability",
+    "overlap": "Overlap",
+    "waiting": "Waiting for the first submission.",
+    "submitted": "{total, plural, one {# person has} other {# people have}} submitted.",
+    "unanimous": "{count, plural, =0 {No day works for everyone yet.} one {# day works for everyone.} other {# days work for everyone.}}",
+    "yourSubmission": "Your submission",
+    "yourDays": "{name} — {count, plural, one {# day} other {# days}}",
+    "editMyDates": "Edit my dates"
+  },
+  "heatmap": {
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "dayAria": "{date}, {count} of {total} available",
+    "unanimous": "Unanimous ({total} of {total})",
+    "most": "Most",
+    "some": "Some",
+    "nobody": "Nobody",
+    "worksForEveryone": "Works for everyone"
+  },
+  "drawer": {
+    "detailsFor": "Details for {date}",
+    "everyone": "Everyone can make it",
+    "availability": "Availability",
+    "countAvailable": "{count} of {total} available",
+    "close": "Close",
+    "available": "Available",
+    "unavailable": "Unavailable",
+    "nobodyYet": "Nobody yet",
+    "noSubmissions": "No submissions yet",
+    "everyoneIsIn": "Everyone is in",
+    "editMyDates": "Edit my dates"
+  },
+  "errors": {
+    "invalidInput": "Invalid input",
+    "titleRequired": "Title is required",
+    "dateRange": "The end date must be on or after the start date",
+    "requestFailed": "Request failed",
+    "displayNameTaken": "That name is already used in this moment. Pick a different display name.",
+    "momentNotFound": "This invite link doesn't seem to work.",
+    "participantNotFound": "We couldn't find your previous submission. Try submitting as a new name."
+  }
+}

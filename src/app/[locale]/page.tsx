@@ -1,24 +1,33 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { api, type CreateMomentResponse } from "@/lib/api";
-import { addDaysIso, todayIso } from "@/lib/calendar";
-import {
-  createMomentSchema,
-  type CreateMomentInput,
-} from "@/lib/validators/moment";
+import { useTranslations } from "next-intl";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { api } from "@/lib/api";
+import { useCreateDraft } from "@/lib/drafts";
+import { useApiErrorMessage } from "@/lib/useApiErrorMessage";
+import { createMomentSchema } from "@/lib/validators/moment";
+import { Link } from "@/i18n/navigation";
 
 export default function HomePage() {
-  const [title, setTitle] = useState("");
-  const [dateStart, setDateStart] = useState(() => todayIso());
-  const [dateEnd, setDateEnd] = useState(() => addDaysIso(todayIso(), 13));
+  const t = useTranslations("create");
+  const te = useTranslations("errors");
+  const apiError = useApiErrorMessage();
+  const {
+    title,
+    dateStart,
+    dateEnd,
+    created,
+    copyState,
+    setTitle,
+    setDateStart,
+    setDateEnd,
+    setCreated,
+    setCopyState,
+    resetCreated,
+  } = useCreateDraft();
   const [formError, setFormError] = useState<string | null>(null);
-  const [created, setCreated] = useState<
-    (CreateMomentResponse & { title: string; date_start: string; date_end: string }) | null
-  >(null);
-  const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
   const [toastVisible, setToastVisible] = useState(false);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -42,7 +51,8 @@ export default function HomePage() {
   }
 
   const createMutation = useMutation({
-    mutationFn: (input: CreateMomentInput) => api.createMoment(input),
+    mutationFn: (input: Parameters<typeof api.createMoment>[0]) =>
+      api.createMoment(input),
     onSuccess: async (moment, variables) => {
       setCreated({
         ...moment,
@@ -81,7 +91,16 @@ export default function HomePage() {
       date_end: dateEnd,
     });
     if (!parsed.success) {
-      setFormError(parsed.error.issues[0]?.message ?? "Invalid input");
+      const issue = parsed.error.issues[0];
+      if (issue?.path[0] === "title") {
+        setFormError(te("titleRequired"));
+        return;
+      }
+      if (issue?.path[0] === "date_end" || issue?.path[0] === "date_start") {
+        setFormError(te("dateRange"));
+        return;
+      }
+      setFormError(te("invalidInput"));
       return;
     }
     createMutation.mutate(parsed.data);
@@ -103,23 +122,24 @@ export default function HomePage() {
                 : "pointer-events-none -translate-y-2 opacity-0"
             }`}
           >
-            已複製連結
+            {t("toastCopied")}
           </div>
         </div>
-        <header>
-          <div className="text-sm font-medium text-ink-75">Moment created</div>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">
-            {created.title}
-          </h1>
-          <p className="mt-1 text-sm text-ink-60">
-            {created.date_start} → {created.date_end}
-          </p>
+        <header className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-sm font-medium text-ink-75">{t("created")}</div>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">
+              {created.title}
+            </h1>
+            <p className="mt-1 text-sm text-ink-60">
+              {created.date_start} → {created.date_end}
+            </p>
+          </div>
+          <LanguageSwitcher />
         </header>
 
         <section className="card p-4">
-          <label className="eyebrow">
-            Share this link
-          </label>
+          <label className="eyebrow">{t("share")}</label>
           <div className="mt-2 flex items-center gap-2">
             <input
               readOnly
@@ -132,18 +152,13 @@ export default function HomePage() {
               onClick={copyLink}
               className="btn-primary shrink-0 px-3 py-2"
             >
-              {copyState === "copied" ? "Copied!" : "Copy"}
+              {copyState === "copied" ? t("copied") : t("copy")}
             </button>
           </div>
           {copyState === "error" && (
-            <p className="mt-2 text-xs text-error">
-              Couldn&apos;t copy automatically. Select the link above and copy it.
-            </p>
+            <p className="mt-2 text-xs text-error">{t("copyFailed")}</p>
           )}
-          <p className="hint mt-3">
-            There&apos;s no login. Anyone with the link can vote — keep the link
-            so you can come back to check the results.
-          </p>
+          <p className="hint mt-3">{t("noLoginHint")}</p>
         </section>
 
         <div className="flex flex-col gap-2 sm:flex-row">
@@ -151,18 +166,14 @@ export default function HomePage() {
             href={`/m/${created.invite_token}`}
             className="btn-primary flex-1"
           >
-            Open the moment
+            {t("open")}
           </Link>
           <button
             type="button"
-            onClick={() => {
-              setCreated(null);
-              setTitle("");
-              setCopyState("idle");
-            }}
+            onClick={() => resetCreated()}
             className="btn-outline flex-1"
           >
-            Create another
+            {t("another")}
           </button>
         </div>
       </main>
@@ -171,30 +182,27 @@ export default function HomePage() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-lg flex-col gap-6 px-5 py-10 sm:py-16">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">
-          Moment
-        </h1>
-        <p className="mt-1 text-sm text-ink-60">
-          Find a date that works for everyone. No login — just create a moment,
-          share the link, and see the overlap.
-        </p>
+      <header className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">
+            {t("title")}
+          </h1>
+          <p className="mt-1 text-sm text-ink-60">{t("tagline")}</p>
+        </div>
+        <LanguageSwitcher />
       </header>
 
-      <form
-        onSubmit={onSubmit}
-        className="card flex flex-col gap-4 p-5"
-      >
+      <form onSubmit={onSubmit} className="card flex flex-col gap-4 p-5">
         <div className="flex flex-col gap-1.5">
           <label htmlFor="title" className="label">
-            What are we planning?
+            {t("what")}
           </label>
           <input
             id="title"
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Team offsite, Sunday brunch, board game night…"
+            placeholder={t("placeholder")}
             className="field"
             maxLength={200}
             required
@@ -204,7 +212,7 @@ export default function HomePage() {
         <div className="grid grid-cols-2 gap-3">
           <div className="flex flex-col gap-1.5">
             <label htmlFor="start" className="label">
-              Vote from
+              {t("voteFrom")}
             </label>
             <input
               id="start"
@@ -217,7 +225,7 @@ export default function HomePage() {
           </div>
           <div className="flex flex-col gap-1.5">
             <label htmlFor="end" className="label">
-              Vote to
+              {t("voteTo")}
             </label>
             <input
               id="end"
@@ -233,7 +241,7 @@ export default function HomePage() {
 
         {(formError || createMutation.error) && (
           <div className="alert-error">
-            {formError ?? (createMutation.error as Error).message}
+            {formError ?? apiError(createMutation.error)}
           </div>
         )}
 
@@ -242,9 +250,7 @@ export default function HomePage() {
           disabled={createMutation.isPending}
           className="btn-primary w-full"
         >
-          {createMutation.isPending
-            ? "Creating…"
-            : "Create moment & copy link"}
+          {createMutation.isPending ? t("creating") : t("submit")}
         </button>
       </form>
     </main>

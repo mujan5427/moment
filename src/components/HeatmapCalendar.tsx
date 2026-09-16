@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import {
   addMonths,
   compareIso,
@@ -8,7 +9,7 @@ import {
   monthGrid,
   monthLabel,
   monthOf,
-  WEEKDAY_LABELS_SUN,
+  weekdayLabels,
   type IsoDate,
 } from "@/lib/calendar";
 import type { IntersectionDate } from "@/lib/intersection";
@@ -35,6 +36,10 @@ export function HeatmapCalendar({
   total,
   onSelectDate,
 }: HeatmapCalendarProps) {
+  const locale = useLocale();
+  const t = useTranslations("heatmap");
+  const labels = useMemo(() => weekdayLabels(locale), [locale]);
+
   const byDate = useMemo(() => {
     const m = new Map<string, IntersectionDate>();
     for (const e of entries) m.set(e.date, e);
@@ -61,19 +66,19 @@ export function HeatmapCalendar({
           type="button"
           onClick={() => setMonth((m) => addMonths(m.year, m.month1, -1))}
           disabled={!canGoPrev}
-          aria-label="Previous month"
+          aria-label={t("previousMonth")}
           className="rounded-full px-3 py-2 text-lg text-ink-60 hover:bg-subtle disabled:cursor-not-allowed disabled:text-ink-45"
         >
           ‹
         </button>
         <div className="text-base font-semibold text-ink">
-          {monthLabel(year, month1)}
+          {monthLabel(year, month1, locale)}
         </div>
         <button
           type="button"
           onClick={() => setMonth((m) => addMonths(m.year, m.month1, 1))}
           disabled={!canGoNext}
-          aria-label="Next month"
+          aria-label={t("nextMonth")}
           className="rounded-full px-3 py-2 text-lg text-ink-60 hover:bg-subtle disabled:cursor-not-allowed disabled:text-ink-45"
         >
           ›
@@ -81,8 +86,8 @@ export function HeatmapCalendar({
       </div>
 
       <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium uppercase tracking-wide text-ink-60">
-        {WEEKDAY_LABELS_SUN.map((w) => (
-          <div key={w} className="py-1">
+        {labels.map((w, i) => (
+          <div key={`${w}-${i}`} className="py-1">
             {w}
           </div>
         ))}
@@ -127,7 +132,11 @@ export function HeatmapCalendar({
               className={`relative aspect-square flex items-center justify-center rounded-lg text-sm select-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${stateClass} disabled:cursor-default`}
               aria-label={
                 entry
-                  ? `${cell.iso}, ${entry.count} of ${entry.total} available`
+                  ? t("dayAria", {
+                      date: cell.iso,
+                      count: entry.count,
+                      total: entry.total,
+                    })
                   : cell.iso
               }
             >
@@ -153,23 +162,24 @@ export function HeatmapCalendar({
 }
 
 function Legend({ total }: { total: number }) {
+  const t = useTranslations("heatmap");
   return (
     <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-ink-60">
       <span className="inline-flex items-center gap-1.5">
         <span className="inline-block h-3 w-3 rounded-sm bg-success" />
-        Unanimous ({total} of {total})
+        {t("unanimous", { total })}
       </span>
       <span className="inline-flex items-center gap-1.5">
         <span className="inline-block h-3 w-3 rounded-sm bg-success-most" />
-        Most
+        {t("most")}
       </span>
       <span className="inline-flex items-center gap-1.5">
         <span className="inline-block h-3 w-3 rounded-sm bg-success-some" />
-        Some
+        {t("some")}
       </span>
       <span className="inline-flex items-center gap-1.5">
         <span className="inline-block h-3 w-3 rounded-sm bg-subtle ring-1 ring-border" />
-        Nobody
+        {t("nobody")}
       </span>
     </div>
   );

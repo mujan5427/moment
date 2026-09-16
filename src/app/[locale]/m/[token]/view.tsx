@@ -1,21 +1,26 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import { DayDetailDrawer } from "@/components/DayDetailDrawer";
 import { HeatmapCalendar } from "@/components/HeatmapCalendar";
+import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { MonthCalendar } from "@/components/MonthCalendar";
 import { UnanimousChips } from "@/components/UnanimousChips";
 import { api, qk } from "@/lib/api";
 import { formatShortDate, monthOf } from "@/lib/calendar";
+import { useCreateDraft, useVoteDrafts } from "@/lib/drafts";
 import {
   getLocalParticipant,
   setLocalParticipant,
   type LocalParticipant,
 } from "@/lib/localParticipant";
+import { useApiErrorMessage } from "@/lib/useApiErrorMessage";
 import type { SubmitAvailabilityInput } from "@/lib/validators/moment";
 import { useUiStore } from "@/lib/uiStore";
+import { Link } from "@/i18n/navigation";
+import { useLocale } from "next-intl";
 
 interface MomentViewProps {
   token: string;
@@ -24,7 +29,13 @@ interface MomentViewProps {
 type Mode = "loading" | "submit" | "results";
 
 export function MomentView({ token }: MomentViewProps) {
+  const t = useTranslations("moment");
+  const apiError = useApiErrorMessage();
+  const locale = useLocale();
   const queryClient = useQueryClient();
+  const drafts = useVoteDrafts();
+  const resetCreate = useCreateDraft().resetCreated;
+  const draft = drafts.get(token);
 
   const momentQuery = useQuery({
     queryKey: qk.moment(token),
@@ -47,19 +58,23 @@ export function MomentView({ token }: MomentViewProps) {
     enabled: momentQuery.isSuccess,
   });
 
-  // Local form state.
-  const [editing, setEditing] = useState(false);
-  const [name, setName] = useState("");
-  const [dates, setDates] = useState<string[]>([]);
+  const name = draft?.name ?? "";
+  const dates = draft?.dates ?? [];
+  const editing = draft?.editing ?? false;
   const [formError, setFormError] = useState<string | null>(null);
 
-  // Whenever the persisted local submission changes, seed the form with it.
+  // Whenever the persisted local submission changes, seed the form with it
+  // if this tab has no in-memory draft yet (locale switch keeps the draft).
+  const seedIfAbsent = drafts.seedIfAbsent;
   useEffect(() => {
     if (local) {
-      setName(local.displayName);
-      setDates(local.dates);
+      seedIfAbsent(token, {
+        name: local.displayName,
+        dates: local.dates,
+        editing: false,
+      });
     }
-  }, [local]);
+  }, [local, token, seedIfAbsent]);
 
   const submitMutation = useMutation({
     mutationFn: (input: SubmitAvailabilityInput) =>
@@ -72,7 +87,11 @@ export function MomentView({ token }: MomentViewProps) {
       };
       setLocalParticipant(token, record);
       setLocal(record);
-      setEditing(false);
+      drafts.patch(token, {
+        name: record.displayName,
+        dates: record.dates,
+        editing: false,
+      });
       queryClient.invalidateQueries({ queryKey: qk.intersection(token) });
     },
   });
@@ -97,13 +116,13 @@ export function MomentView({ token }: MomentViewProps) {
 
   // Loading / not found gates.
   if (momentQuery.isLoading || !hydrated) {
-    return <FullPageState title="Loading…" />;
+    return <FullPageState title={t("loading")} />;
   }
   if (momentQuery.isError || !momentQuery.data) {
     return (
       <FullPageState
-        title="Moment not found"
-        description="This invite link doesn't seem to work. Double-check the URL or ask whoever shared it."
+        title={t("notFoundTitle")}
+        description={t("notFoundDescription")}
       />
     );
   }
@@ -115,16 +134,19 @@ export function MomentView({ token }: MomentViewProps) {
     setFormError(null);
     const trimmed = name.trim();
     if (!trimmed) {
-      setFormError("Enter your name so people know it's you.");
+      setFormError(t("nameRequired"));
       return;
     }
     if (dates.length === 0) {
-      setFormError("Pick at least one day you're available.");
+      setFormError(t("datesRequired"));
       return;
     }
     submitMutation.mutate({
       display_name: trimmed,
       dates,
+      ...(local?.participantId
+        ? { participant_id: local.participantId }
+        : {}),
     });
   }
 
@@ -138,75 +160,65 @@ export function MomentView({ token }: MomentViewProps) {
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 px-5 py-8 sm:py-12">
       <header className="flex items-start justify-between gap-3">
-        <div>
-          <div className="eyebrow">
-            Moment
-          </div>
+        <div className="min-w-0">
+          <div className="eyebrow">{t("eyebrow")}</div>
           <h1 className="text-2xl font-semibold tracking-tight text-ink">
             {moment.title}
           </h1>
           <p className="mt-1 text-sm text-ink-60">
-            {formatShortDate(moment.date_start)} — {formatShortDate(moment.date_end)}
+            {formatShortDate(moment.date_start, locale)} —{" "}
+            {formatShortDate(moment.date_end, locale)}
           </p>
         </div>
-        <Link
-          href="/"
-          className="text-xs text-ink-60 hover:text-ink-75"
-          aria-label="New moment"
-        >
-          New moment
-        </Link>
+        <div className="flex shrink-0 items-center gap-2">
+          <Link
+            href="/"
+            onClick={() => resetCreate()}
+            className="text-xs text-ink-60 hover:text-ink-75"
+            aria-label={t("newMoment")}
+          >
+            {t("newMoment")}
+          </Link>
+          <LanguageSwitcher />
+        </div>
       </header>
 
       {mode === "submit" && (
-        <form
-          onSubmit={onSubmit}
-          className="card flex flex-col gap-4 p-5"
-        >
+        <form onSubmit={onSubmit} className="card flex flex-col gap-4 p-5">
           <div className="flex flex-col gap-1.5">
             <label htmlFor="name" className="label">
-              Your display name
+              {t("displayName")}
             </label>
             <input
               id="name"
               type="text"
               value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Alex"
+              onChange={(e) => drafts.setName(token, e.target.value)}
+              placeholder={t("displayNamePlaceholder")}
               className="field"
               maxLength={80}
               required
             />
-            {local && (
-              <p className="hint">
-                Keep the same name to update your existing submission.
-              </p>
-            )}
+            {local && <p className="hint">{t("keepSameName")}</p>}
           </div>
 
           <div className="flex flex-col gap-2">
-            <label className="label">
-              Tap the days you&apos;re available
-            </label>
+            <label className="label">{t("tapDays")}</label>
             <div className="rounded-xl border border-border bg-surface p-3">
               <MonthCalendar
                 minDate={moment.date_start}
                 maxDate={moment.date_end}
                 value={dates}
-                onChange={setDates}
+                onChange={(next) => drafts.setDates(token, next)}
                 initialMonth={monthOf(moment.date_start)}
               />
             </div>
-            <div className="hint">
-              {dates.length === 0
-                ? "No days selected yet."
-                : `${dates.length} day${dates.length === 1 ? "" : "s"} selected.`}
-            </div>
+            <div className="hint">{t("daysSelected", { count: dates.length })}</div>
           </div>
 
           {(formError || submitMutation.error) && (
             <div className="alert-error">
-              {formError ?? (submitMutation.error as Error).message}
+              {formError ?? apiError(submitMutation.error)}
             </div>
           )}
 
@@ -215,14 +227,16 @@ export function MomentView({ token }: MomentViewProps) {
               <button
                 type="button"
                 onClick={() => {
-                  setEditing(false);
+                  drafts.patch(token, {
+                    editing: false,
+                    name: local.displayName,
+                    dates: local.dates,
+                  });
                   setFormError(null);
-                  setName(local.displayName);
-                  setDates(local.dates);
                 }}
                 className="btn-secondary flex-1"
               >
-                Cancel
+                {t("cancel")}
               </button>
             )}
             <button
@@ -231,10 +245,10 @@ export function MomentView({ token }: MomentViewProps) {
               className="btn-primary flex-1"
             >
               {submitMutation.isPending
-                ? "Saving…"
+                ? t("saving")
                 : local
-                  ? "Save changes"
-                  : "Submit availability"}
+                  ? t("saveChanges")
+                  : t("submit")}
             </button>
           </div>
         </form>
@@ -243,10 +257,7 @@ export function MomentView({ token }: MomentViewProps) {
       {mode === "results" && intersectionQuery.data && (
         <>
           <section className="card flex flex-col gap-3 p-4">
-            <ResultsHeader
-              total={total}
-              unanimousCount={unanimous.length}
-            />
+            <ResultsHeader total={total} unanimousCount={unanimous.length} />
             <UnanimousChips
               dates={unanimous.map((e) => e.date)}
               onSelect={(d) => openDate(d)}
@@ -262,20 +273,20 @@ export function MomentView({ token }: MomentViewProps) {
 
           <section className="card flex items-center justify-between p-4">
             <div>
-              <div className="eyebrow">
-                Your submission
-              </div>
+              <div className="eyebrow">{t("yourSubmission")}</div>
               <div className="text-sm text-ink-75">
-                {local?.displayName} — {local?.dates.length ?? 0} day
-                {(local?.dates.length ?? 0) === 1 ? "" : "s"}
+                {t("yourDays", {
+                  name: local?.displayName ?? "",
+                  count: local?.dates.length ?? 0,
+                })}
               </div>
             </div>
             <button
               type="button"
-              onClick={() => setEditing(true)}
+              onClick={() => drafts.setEditing(token, true)}
               className="btn-primary px-4 py-2"
             >
-              Edit my dates
+              {t("editMyDates")}
             </button>
           </section>
         </>
@@ -286,7 +297,7 @@ export function MomentView({ token }: MomentViewProps) {
         onClose={closeDate}
         onEdit={() => {
           closeDate();
-          setEditing(true);
+          drafts.setEditing(token, true);
         }}
       />
     </main>
@@ -300,21 +311,14 @@ function ResultsHeader({
   total: number;
   unanimousCount: number;
 }) {
+  const t = useTranslations("moment");
   return (
     <div>
-      <div className="eyebrow">
-        Overlap
-      </div>
+      <div className="eyebrow">{t("overlap")}</div>
       <div className="text-sm text-ink-75">
         {total === 0
-          ? "Waiting for the first submission."
-          : `${total} ${total === 1 ? "person has" : "people have"} submitted. ${
-              unanimousCount > 0
-                ? `${unanimousCount} day${
-                    unanimousCount === 1 ? " works" : "s work"
-                  } for everyone.`
-                : "No day works for everyone yet."
-            }`}
+          ? t("waiting")
+          : `${t("submitted", { total })} ${t("unanimous", { count: unanimousCount })}`}
       </div>
     </div>
   );
@@ -327,15 +331,21 @@ function FullPageState({
   title: string;
   description?: string;
 }) {
+  const t = useTranslations("moment");
+  const resetCreate = useCreateDraft().resetCreated;
   return (
-    <main className="mx-auto flex min-h-screen max-w-lg flex-col items-center justify-center gap-2 px-6 py-24 text-center">
+    <main className="relative mx-auto flex min-h-screen max-w-lg flex-col items-center justify-center gap-2 px-6 py-24 text-center">
+      <div className="absolute right-5 top-8 sm:right-0">
+        <LanguageSwitcher />
+      </div>
       <h1 className="text-xl font-semibold text-ink">{title}</h1>
       {description && <p className="text-sm text-ink-60">{description}</p>}
       <Link
         href="/"
+        onClick={() => resetCreate()}
         className="mt-4 text-sm font-medium text-primary hover:text-primary-dark"
       >
-        Create a new moment
+        {t("createNew")}
       </Link>
     </main>
   );

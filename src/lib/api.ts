@@ -49,6 +49,22 @@ export interface IntersectionResponse {
 
 // Error extraction ---------------------------------------------------------
 
+/** API error with the stable `error` code from the JSON envelope (e.g. 409). */
+export class ApiError extends Error {
+  readonly code: string | undefined;
+
+  constructor(message: string, code?: string) {
+    super(message);
+    this.name = "ApiError";
+    this.code = code;
+  }
+}
+
+export function getApiErrorCode(err: unknown): string | undefined {
+  if (err instanceof ApiError) return err.code;
+  return undefined;
+}
+
 function extractError(err: unknown): Error {
   if (err instanceof AxiosError) {
     const data = err.response?.data as
@@ -56,10 +72,13 @@ function extractError(err: unknown): Error {
       | undefined;
     // Prefer the human-readable Zod issue if the backend returned one.
     const issue = data?.issues?.[0]?.message;
-    return new Error(issue ?? data?.message ?? data?.error ?? err.message);
+    return new ApiError(
+      issue ?? data?.message ?? data?.error ?? err.message,
+      data?.error,
+    );
   }
   if (err instanceof Error) return err;
-  return new Error("Request failed");
+  return new ApiError("Request failed");
 }
 
 // Client -------------------------------------------------------------------

@@ -1,0 +1,88 @@
+{
+  "meta": {
+    "title": "Moment",
+    "description": "找出大家都有空的日子。"
+  },
+  "language": {
+    "label": "語言",
+    "zhTw": "中文",
+    "enUs": "EN"
+  },
+  "create": {
+    "title": "Moment",
+    "tagline": "找出大家都有空的日子。不用登入——建立活動、分享連結，就能看到重疊空檔。",
+    "what": "要計畫什麼？",
+    "placeholder": "團隊外出、週日早午餐、桌遊之夜…",
+    "voteFrom": "投票起始",
+    "voteTo": "投票結束",
+    "submit": "建立活動並複製連結",
+    "creating": "建立中…",
+    "created": "活動已建立",
+    "share": "分享這個連結",
+    "copy": "複製",
+    "copied": "已複製！",
+    "copyFailed": "無法自動複製。請選取上方連結再複製。",
+    "noLoginHint": "不用登入。拿到連結的人都能投票——請保留連結，之後才能回來看出席結果。",
+    "open": "開啟活動",
+    "another": "再建立一個",
+    "toastCopied": "已複製連結"
+  },
+  "moment": {
+    "eyebrow": "Moment",
+    "newMoment": "新活動",
+    "loading": "載入中…",
+    "notFoundTitle": "找不到這個活動",
+    "notFoundDescription": "這個邀請連結似乎無效。請再確認網址，或向分享的人索取正確連結。",
+    "createNew": "建立新活動",
+    "displayName": "你的顯示名稱",
+    "displayNamePlaceholder": "例如：Alex",
+    "keepSameName": "沿用同一個名稱即可更新你已送出的空檔。",
+    "tapDays": "點選你有空的日子",
+    "daysSelected": "{count, plural, =0 {尚未選擇日期} other {已選 {count} 天}}",
+    "nameRequired": "請輸入名稱，讓大家知道是你。",
+    "datesRequired": "請至少選擇一天有空的日期。",
+    "cancel": "取消",
+    "saving": "儲存中…",
+    "saveChanges": "儲存變更",
+    "submit": "送出空檔",
+    "overlap": "重疊空檔",
+    "waiting": "等待第一份回覆。",
+    "submitted": "{total, plural, other {已有 {total} 人送出。}}",
+    "unanimous": "{count, plural, =0 {還沒有一天大家都有空。} other {有 {count} 天大家都有空。}}",
+    "yourSubmission": "你的回覆",
+    "yourDays": "{name} — {count, plural, other {{count} 天}}",
+    "editMyDates": "修改我的日期"
+  },
+  "heatmap": {
+    "previousMonth": "上個月",
+    "nextMonth": "下個月",
+    "dayAria": "{date}，{total} 人中有 {count} 人有空",
+    "unanimous": "全員有空（{total} / {total}）",
+    "most": "多數",
+    "some": "部分",
+    "nobody": "無人",
+    "worksForEveryone": "大家都有空"
+  },
+  "drawer": {
+    "detailsFor": "{date} 的詳情",
+    "everyone": "大家都有空",
+    "availability": "出席情況",
+    "countAvailable": "{total} 人中有 {count} 人有空",
+    "close": "關閉",
+    "available": "有空",
+    "unavailable": "沒空",
+    "nobodyYet": "尚無人",
+    "noSubmissions": "尚無回覆",
+    "everyoneIsIn": "大家都有空",
+    "editMyDates": "修改我的日期"
+  },
+  "errors": {
+    "invalidInput": "輸入無效",
+    "titleRequired": "請填寫標題",
+    "dateRange": "結束日期必須等於或晚於起始日期",
+    "requestFailed": "請求失敗",
+    "displayNameTaken": "這個名稱已被其他人使用，請換一個顯示名稱。",
+    "momentNotFound": "這個邀請連結似乎無效。",
+    "participantNotFound": "找不到你先前的回覆，請改用新的名稱再送出。"
+  }
+}
