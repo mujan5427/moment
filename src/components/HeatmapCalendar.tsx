@@ -124,7 +124,7 @@ export function HeatmapCalendar({
               type="button"
               disabled={!clickable}
               onClick={() => clickable && onSelectDate(cell.iso)}
-              className={`relative aspect-square flex items-center justify-center rounded-lg text-sm select-none transition-colors ${stateClass} disabled:cursor-default`}
+              className={`relative aspect-square flex items-center justify-center rounded-lg text-sm select-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${stateClass} disabled:cursor-default`}
               aria-label={
                 entry
                   ? `${cell.iso}, ${entry.count} of ${entry.total} available`

@@ -108,7 +108,7 @@ export function MonthCalendar({
           const isSelected = enabled && selected.has(cell.iso);
 
           const base =
-            "aspect-square flex items-center justify-center rounded-lg text-sm select-none transition-colors";
+            "aspect-square flex items-center justify-center rounded-lg text-sm select-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
           const stateClass = !cell.inMonth
             ? "text-ink-45"
             : !inRange
