@@ -26,6 +26,36 @@
   --color-success-wash: color-mix(in srgb, #34c782 12%, white);
 }
 
+@layer base {
+  html {
+    accent-color: var(--color-primary);
+  }
+
+  input[type="date"],
+  input[type="datetime-local"],
+  input[type="month"],
+  input[type="week"],
+  input[type="time"],
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="range"],
+  progress {
+    accent-color: var(--color-primary);
+  }
+
+  /* Native date-field segment highlight (Chrome / Safari). */
+  input[type="date"]::-webkit-datetime-edit-year-field:focus,
+  input[type="date"]::-webkit-datetime-edit-month-field:focus,
+  input[type="date"]::-webkit-datetime-edit-day-field:focus,
+  input[type="datetime-local"]::-webkit-datetime-edit-year-field:focus,
+  input[type="datetime-local"]::-webkit-datetime-edit-month-field:focus,
+  input[type="datetime-local"]::-webkit-datetime-edit-day-field:focus {
+    background-color: var(--color-primary);
+    color: var(--color-primary-text);
+    outline: none;
+  }
+}
+
 @layer components {
   .btn-primary {
     @apply rounded-xl bg-primary py-3 text-center text-sm font-medium text-primary-text hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:cursor-not-allowed disabled:bg-subtle disabled:text-ink-45;
@@ -41,6 +71,7 @@
 
   .field {
     @apply rounded-xl border border-border bg-surface px-3 py-2.5 text-base text-ink outline-none placeholder:text-ink-45 focus:border-primary focus:ring-2 focus:ring-primary/20;
+    accent-color: var(--color-primary);
   }
 
   .card {
