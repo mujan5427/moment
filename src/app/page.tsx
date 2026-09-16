@@ -97,7 +97,7 @@ export default function HomePage() {
         >
           <div
             role="status"
-            className={`rounded-full bg-success px-4 py-2 text-sm font-medium text-ink shadow-lg ring-1 ring-success-ink/10 transition-all duration-200 ease-out ${
+            className={`rounded-full bg-ink px-4 py-2 text-sm font-medium text-primary-text shadow-lg ring-1 ring-white/15 transition-all duration-200 ease-out ${
               toastVisible
                 ? "translate-y-0 opacity-100"
                 : "pointer-events-none -translate-y-2 opacity-0"
@@ -107,7 +107,7 @@ export default function HomePage() {
           </div>
         </div>
         <header>
-          <div className="text-sm font-medium text-success">Moment created</div>
+          <div className="text-sm font-medium text-ink-75">Moment created</div>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">
             {created.title}
           </h1>

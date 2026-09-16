@@ -2,7 +2,7 @@
 
 /*
  * Design tokens from repo-root DESIGN.md (Inline-inspired palette).
- * Orange = intent (CTA, selected days). Green = outcome (heatmap, success).
+ * Orange = intent (CTA, selected days, accent). Green = overlap heatmap only.
  */
 @theme {
   --color-primary: #ff850e;

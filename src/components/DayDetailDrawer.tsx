@@ -60,8 +60,8 @@ export function DayDetailDrawer({ entry, onClose, onEdit }: DayDetailDrawerProps
               <span
                 className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
                   entry.isUnanimous
-                    ? "bg-success text-ink"
-                    : "bg-success-wash text-success-ink"
+                    ? "bg-subtle text-ink"
+                    : "bg-subtle text-ink-75"
                 }`}
               >
                 {entry.count} of {entry.total} available
@@ -139,7 +139,7 @@ function NameList({
               key={n}
               className={
                 tone === "positive"
-                  ? "rounded-full bg-success-wash px-2.5 py-1 text-sm text-success-ink"
+                  ? "rounded-full bg-subtle px-2.5 py-1 text-sm text-ink"
                   : "rounded-full bg-subtle px-2.5 py-1 text-sm text-ink-60"
               }
             >
