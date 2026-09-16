@@ -278,8 +278,8 @@ pages and only changes the locale prefix.
 Result view rules (`/{locale}/m/[token]`):
 
 - Heatmap month calendar spans the moment's `[date_start, date_end]`.
-- Unanimous days (`isUnanimous`): strongest emerald tone + ★ corner badge.
-- Partial days: emerald ramp (three tones by `count/total`) + `n/total` corner badge.
+- Unanimous days (`isUnanimous`): strongest orange (`#FF850E`) + black label + warm-red ★ corner badge.
+- Partial days: orange ramp (three tones by `count/total`) + `n/total` corner badge.
 - Empty days: blank slate cell.
 - Legend included, plus optional "Works for everyone" chips linking to unanimous dates.
 - Tapping any day with data opens a bottom sheet (mobile) / centered modal (desktop) listing **Available** voters and **Unavailable** submitters by display name, with Close and "Edit my dates" actions.

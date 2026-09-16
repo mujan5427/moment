@@ -2,7 +2,9 @@
 
 /*
  * Design tokens from repo-root DESIGN.md (Inline-inspired palette).
- * Orange = intent (CTA, selected days, accent). Green = overlap heatmap only.
+ * Orange = intent (CTA, selected days, accent) and heatmap density ramp.
+ * Heatmap cells use black / dark-orange ink; picking days use white-on-orange.
+ * Unanimous star is warm red. Inline --secondary green is unused.
  */
 @theme {
   --color-primary: #ff850e;
@@ -18,12 +20,12 @@
   --color-divider: #e6e6e6;
   --color-error: #f22d00;
   --color-error-wash: color-mix(in srgb, #f22d00 12%, white);
-  --color-success: #34c782;
-  --color-success-ink: color-mix(in srgb, #34c782 42%, black);
-  --color-success-most: color-mix(in srgb, #34c782 42%, white);
-  --color-success-some: color-mix(in srgb, #34c782 24%, white);
-  --color-success-few: color-mix(in srgb, #34c782 12%, white);
-  --color-success-wash: color-mix(in srgb, #34c782 12%, white);
+  --color-heat: #ff850e;
+  --color-heat-ink: color-mix(in srgb, #ff850e 42%, black);
+  --color-heat-most: color-mix(in srgb, #ff850e 42%, white);
+  --color-heat-some: color-mix(in srgb, #ff850e 22%, white);
+  --color-heat-few: color-mix(in srgb, #ff850e 12%, white);
+  --color-star: #e23b32;
 }
 
 @layer base {
