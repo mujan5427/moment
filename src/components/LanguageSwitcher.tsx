@@ -43,7 +43,7 @@ export function LanguageSwitcher() {
   function select(next: AppLocale) {
     setOpen(false);
     if (next === locale) return;
-    router.replace(pathname, { locale: next });
+    router.replace(pathname, { locale: next, scroll: false });
   }
 
   return (
