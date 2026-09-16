@@ -121,27 +121,51 @@ export function monthGrid(
   return cells;
 }
 
-export const WEEKDAY_LABELS_SUN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
-const MONTH_NAMES = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-];
-
-export function monthLabel(year: number, month1: number): string {
-  return `${MONTH_NAMES[month1 - 1]} ${year}`;
+function toBcp47(locale: string): string {
+  return locale === "zh-tw" ? "zh-TW" : "en-US";
 }
 
-/** Human-friendly "Mon, Sep 14" (no year). */
-export function formatShortDate(iso: IsoDate): string {
-  const d = isoToUtcDate(iso);
-  const wd = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d.getUTCDay()];
-  const mo = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()];
-  return `${wd}, ${mo} ${d.getUTCDate()}`;
+/** Sunday-first short weekday labels for the given UI locale. */
+export function weekdayLabels(locale: string): string[] {
+  const fmt = new Intl.DateTimeFormat(toBcp47(locale), {
+    weekday: "short",
+    timeZone: "UTC",
+  });
+  // 2023-01-01 is a Sunday.
+  return Array.from({ length: 7 }, (_, i) =>
+    fmt.format(new Date(Date.UTC(2023, 0, 1 + i))),
+  );
 }
 
-/** "Mon, Sep 14, 2026". */
-export function formatLongDate(iso: IsoDate): string {
-  const d = isoToUtcDate(iso);
-  return `${formatShortDate(iso)}, ${d.getUTCFullYear()}`;
+export function monthLabel(
+  year: number,
+  month1: number,
+  locale: string,
+): string {
+  return new Intl.DateTimeFormat(toBcp47(locale), {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month1 - 1, 1)));
+}
+
+/** Human-friendly short date (no year), localized. */
+export function formatShortDate(iso: IsoDate, locale: string): string {
+  return new Intl.DateTimeFormat(toBcp47(locale), {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(isoToUtcDate(iso));
+}
+
+/** Long date including year, localized. */
+export function formatLongDate(iso: IsoDate, locale: string): string {
+  return new Intl.DateTimeFormat(toBcp47(locale), {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(isoToUtcDate(iso));
 }

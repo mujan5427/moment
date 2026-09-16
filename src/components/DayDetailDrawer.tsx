@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { formatLongDate } from "@/lib/calendar";
 import type { IntersectionDate } from "@/lib/intersection";
 
@@ -16,6 +17,8 @@ interface DayDetailDrawerProps {
  * modal via the same overlay.
  */
 export function DayDetailDrawer({ entry, onClose, onEdit }: DayDetailDrawerProps) {
+  const t = useTranslations("drawer");
+  const locale = useLocale();
   const open = Boolean(entry);
 
   useEffect(() => {
@@ -42,7 +45,7 @@ export function DayDetailDrawer({ entry, onClose, onEdit }: DayDetailDrawerProps
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={`Details for ${entry.date}`}
+        aria-label={t("detailsFor", { date: entry.date })}
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-md rounded-t-2xl bg-surface p-5 shadow-xl sm:rounded-2xl"
       >
@@ -51,10 +54,10 @@ export function DayDetailDrawer({ entry, onClose, onEdit }: DayDetailDrawerProps
         <div className="flex items-start justify-between gap-4">
           <div>
             <div className="text-sm text-ink-60">
-              {entry.isUnanimous ? "Everyone can make it" : "Availability"}
+              {entry.isUnanimous ? t("everyone") : t("availability")}
             </div>
             <h2 className="text-lg font-semibold text-ink">
-              {formatLongDate(entry.date)}
+              {formatLongDate(entry.date, locale)}
             </h2>
             <div className="mt-1 text-sm text-ink-60">
               <span
@@ -64,14 +67,17 @@ export function DayDetailDrawer({ entry, onClose, onEdit }: DayDetailDrawerProps
                     : "bg-subtle text-ink-75"
                 }`}
               >
-                {entry.count} of {entry.total} available
+                {t("countAvailable", {
+                  count: entry.count,
+                  total: entry.total,
+                })}
               </span>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t("close")}
             className="rounded-full p-2 text-ink-60 hover:bg-subtle"
           >
             ✕
@@ -80,14 +86,16 @@ export function DayDetailDrawer({ entry, onClose, onEdit }: DayDetailDrawerProps
 
         <div className="mt-5 space-y-4 border-t border-divider pt-4">
           <NameList
-            title="Available"
-            emptyLabel="Nobody yet"
+            title={t("available")}
+            emptyLabel={t("nobodyYet")}
             names={entry.voters}
             tone="positive"
           />
           <NameList
-            title="Unavailable"
-            emptyLabel={entry.total === 0 ? "No submissions yet" : "Everyone is in"}
+            title={t("unavailable")}
+            emptyLabel={
+              entry.total === 0 ? t("noSubmissions") : t("everyoneIsIn")
+            }
             names={entry.nonVoters}
             tone="muted"
           />
@@ -99,14 +107,14 @@ export function DayDetailDrawer({ entry, onClose, onEdit }: DayDetailDrawerProps
             onClick={onClose}
             className="btn-secondary flex-1"
           >
-            Close
+            {t("close")}
           </button>
           <button
             type="button"
             onClick={onEdit}
             className="btn-primary flex-1"
           >
-            Edit my dates
+            {t("editMyDates")}
           </button>
         </div>
       </div>

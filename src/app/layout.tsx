@@ -1,11 +1,8 @@
-import type { Metadata, Viewport } from "next";
-import "./globals.css";
+import type { Viewport } from "next";
+import { getLocale } from "next-intl/server";
 import { Providers } from "@/components/Providers";
-
-export const metadata: Metadata = {
-  title: "Moment",
-  description: "Find a date that works for everyone.",
-};
+import { toBcp47 } from "@/i18n/routing";
+import "./globals.css";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -13,13 +10,15 @@ export const viewport: Viewport = {
   themeColor: "#FF850E",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const locale = await getLocale();
+
   return (
-    <html lang="en">
+    <html lang={toBcp47(locale)} suppressHydrationWarning>
       <body className="min-h-screen bg-surface text-ink antialiased">
         <Providers>{children}</Providers>
       </body>

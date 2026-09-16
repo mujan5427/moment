@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import { formatShortDate, type IsoDate } from "@/lib/calendar";
 
 interface UnanimousChipsProps {
@@ -8,12 +9,12 @@ interface UnanimousChipsProps {
 }
 
 export function UnanimousChips({ dates, onSelect }: UnanimousChipsProps) {
+  const t = useTranslations("heatmap");
+  const locale = useLocale();
   if (dates.length === 0) return null;
   return (
     <div className="rounded-xl border border-divider bg-subtle p-3">
-      <div className="eyebrow mb-2">
-        Works for everyone
-      </div>
+      <div className="eyebrow mb-2">{t("worksForEveryone")}</div>
       <ul className="flex flex-wrap gap-1.5">
         {dates.map((d) => (
           <li key={d}>
@@ -22,7 +23,7 @@ export function UnanimousChips({ dates, onSelect }: UnanimousChipsProps) {
               onClick={() => onSelect?.(d)}
               className="rounded-full bg-success px-3 py-1 text-sm font-medium text-ink hover:brightness-95"
             >
-              {formatShortDate(d)}
+              {formatShortDate(d, locale)}
             </button>
           </li>
         ))}

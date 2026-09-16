@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import {
   addMonths,
   compareIso,
@@ -9,7 +10,7 @@ import {
   monthLabel,
   monthOf,
   todayIso,
-  WEEKDAY_LABELS_SUN,
+  weekdayLabels,
   type IsoDate,
 } from "@/lib/calendar";
 
@@ -37,6 +38,10 @@ export function MonthCalendar({
   onChange,
   initialMonth,
 }: MonthCalendarProps) {
+  const locale = useLocale();
+  const t = useTranslations("heatmap");
+  const labels = useMemo(() => weekdayLabels(locale), [locale]);
+
   const [{ year, month1 }, setMonth] = useState(() => {
     if (initialMonth) return initialMonth;
     const today = todayIso();
@@ -74,19 +79,19 @@ export function MonthCalendar({
           type="button"
           onClick={() => setMonth((m) => addMonths(m.year, m.month1, -1))}
           disabled={!canGoPrev}
-          aria-label="Previous month"
+          aria-label={t("previousMonth")}
           className="rounded-full px-3 py-2 text-lg text-ink-60 hover:bg-subtle disabled:cursor-not-allowed disabled:text-ink-45"
         >
           ‹
         </button>
         <div className="text-base font-semibold text-ink">
-          {monthLabel(year, month1)}
+          {monthLabel(year, month1, locale)}
         </div>
         <button
           type="button"
           onClick={() => setMonth((m) => addMonths(m.year, m.month1, 1))}
           disabled={!canGoNext}
-          aria-label="Next month"
+          aria-label={t("nextMonth")}
           className="rounded-full px-3 py-2 text-lg text-ink-60 hover:bg-subtle disabled:cursor-not-allowed disabled:text-ink-45"
         >
           ›
@@ -94,8 +99,8 @@ export function MonthCalendar({
       </div>
 
       <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium uppercase tracking-wide text-ink-60">
-        {WEEKDAY_LABELS_SUN.map((w) => (
-          <div key={w} className="py-1">
+        {labels.map((w, i) => (
+          <div key={`${w}-${i}`} className="py-1">
             {w}
           </div>
         ))}
