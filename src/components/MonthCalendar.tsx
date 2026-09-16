@@ -75,11 +75,11 @@ export function MonthCalendar({
           onClick={() => setMonth((m) => addMonths(m.year, m.month1, -1))}
           disabled={!canGoPrev}
           aria-label="Previous month"
-          className="rounded-full px-3 py-2 text-lg text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-300"
+          className="rounded-full px-3 py-2 text-lg text-ink-60 hover:bg-subtle disabled:cursor-not-allowed disabled:text-ink-45"
         >
           ‹
         </button>
-        <div className="text-base font-semibold text-slate-800">
+        <div className="text-base font-semibold text-ink">
           {monthLabel(year, month1)}
         </div>
         <button
@@ -87,13 +87,13 @@ export function MonthCalendar({
           onClick={() => setMonth((m) => addMonths(m.year, m.month1, 1))}
           disabled={!canGoNext}
           aria-label="Next month"
-          className="rounded-full px-3 py-2 text-lg text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-300"
+          className="rounded-full px-3 py-2 text-lg text-ink-60 hover:bg-subtle disabled:cursor-not-allowed disabled:text-ink-45"
         >
           ›
         </button>
       </div>
 
-      <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium uppercase tracking-wide text-slate-500">
+      <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium uppercase tracking-wide text-ink-60">
         {WEEKDAY_LABELS_SUN.map((w) => (
           <div key={w} className="py-1">
             {w}
@@ -110,12 +110,12 @@ export function MonthCalendar({
           const base =
             "aspect-square flex items-center justify-center rounded-lg text-sm select-none transition-colors";
           const stateClass = !cell.inMonth
-            ? "text-slate-300"
+            ? "text-ink-45"
             : !inRange
-              ? "text-slate-300 line-through"
+              ? "text-ink-45 line-through"
               : isSelected
-                ? "bg-indigo-600 text-white font-semibold shadow-sm hover:bg-indigo-500"
-                : "bg-slate-50 text-slate-800 hover:bg-slate-100 active:bg-slate-200";
+                ? "bg-primary text-primary-text font-semibold hover:bg-primary-dark"
+                : "bg-subtle text-ink hover:bg-divider active:bg-border";
 
           return (
             <button

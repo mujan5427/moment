@@ -139,19 +139,19 @@ export function MomentView({ token }: MomentViewProps) {
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 px-5 py-8 sm:py-12">
       <header className="flex items-start justify-between gap-3">
         <div>
-          <div className="text-xs font-medium uppercase tracking-wide text-indigo-600">
+          <div className="eyebrow">
             Moment
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">
             {moment.title}
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-ink-60">
             {formatShortDate(moment.date_start)} — {formatShortDate(moment.date_end)}
           </p>
         </div>
         <Link
           href="/"
-          className="text-xs text-slate-500 hover:text-slate-700"
+          className="text-xs text-ink-60 hover:text-ink-75"
           aria-label="New moment"
         >
           New moment
@@ -161,10 +161,10 @@ export function MomentView({ token }: MomentViewProps) {
       {mode === "submit" && (
         <form
           onSubmit={onSubmit}
-          className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+          className="card flex flex-col gap-4 p-5"
         >
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="name" className="text-sm font-medium text-slate-800">
+            <label htmlFor="name" className="label">
               Your display name
             </label>
             <input
@@ -173,22 +173,22 @@ export function MomentView({ token }: MomentViewProps) {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Alex"
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+              className="field"
               maxLength={80}
               required
             />
             {local && (
-              <p className="text-xs text-slate-500">
+              <p className="hint">
                 Keep the same name to update your existing submission.
               </p>
             )}
           </div>
 
           <div className="flex flex-col gap-2">
-            <label className="text-sm font-medium text-slate-800">
+            <label className="label">
               Tap the days you&apos;re available
             </label>
-            <div className="rounded-xl border border-slate-200 bg-white p-3">
+            <div className="rounded-xl border border-border bg-surface p-3">
               <MonthCalendar
                 minDate={moment.date_start}
                 maxDate={moment.date_end}
@@ -197,7 +197,7 @@ export function MomentView({ token }: MomentViewProps) {
                 initialMonth={monthOf(moment.date_start)}
               />
             </div>
-            <div className="text-xs text-slate-500">
+            <div className="hint">
               {dates.length === 0
                 ? "No days selected yet."
                 : `${dates.length} day${dates.length === 1 ? "" : "s"} selected.`}
@@ -205,7 +205,7 @@ export function MomentView({ token }: MomentViewProps) {
           </div>
 
           {(formError || submitMutation.error) && (
-            <div className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 ring-1 ring-rose-200">
+            <div className="alert-error">
               {formError ?? (submitMutation.error as Error).message}
             </div>
           )}
@@ -220,7 +220,7 @@ export function MomentView({ token }: MomentViewProps) {
                   setName(local.displayName);
                   setDates(local.dates);
                 }}
-                className="flex-1 rounded-xl bg-slate-100 py-3 text-sm font-medium text-slate-700 hover:bg-slate-200"
+                className="btn-secondary flex-1"
               >
                 Cancel
               </button>
@@ -228,7 +228,7 @@ export function MomentView({ token }: MomentViewProps) {
             <button
               type="submit"
               disabled={submitMutation.isPending}
-              className="flex-1 rounded-xl bg-indigo-600 py-3 text-sm font-medium text-white shadow-sm hover:bg-indigo-500 disabled:cursor-not-allowed disabled:bg-indigo-400"
+              className="btn-primary flex-1"
             >
               {submitMutation.isPending
                 ? "Saving…"
@@ -242,7 +242,7 @@ export function MomentView({ token }: MomentViewProps) {
 
       {mode === "results" && intersectionQuery.data && (
         <>
-          <section className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <section className="card flex flex-col gap-3 p-4">
             <ResultsHeader
               total={total}
               unanimousCount={unanimous.length}
@@ -260,12 +260,12 @@ export function MomentView({ token }: MomentViewProps) {
             />
           </section>
 
-          <section className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <section className="card flex items-center justify-between p-4">
             <div>
-              <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <div className="eyebrow">
                 Your submission
               </div>
-              <div className="text-sm text-slate-800">
+              <div className="text-sm text-ink-75">
                 {local?.displayName} — {local?.dates.length ?? 0} day
                 {(local?.dates.length ?? 0) === 1 ? "" : "s"}
               </div>
@@ -273,7 +273,7 @@ export function MomentView({ token }: MomentViewProps) {
             <button
               type="button"
               onClick={() => setEditing(true)}
-              className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+              className="btn-primary px-4 py-2"
             >
               Edit my dates
             </button>
@@ -302,10 +302,10 @@ function ResultsHeader({
 }) {
   return (
     <div>
-      <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+      <div className="eyebrow">
         Overlap
       </div>
-      <div className="text-sm text-slate-800">
+      <div className="text-sm text-ink-75">
         {total === 0
           ? "Waiting for the first submission."
           : `${total} ${total === 1 ? "person has" : "people have"} submitted. ${
@@ -329,11 +329,11 @@ function FullPageState({
 }) {
   return (
     <main className="mx-auto flex min-h-screen max-w-lg flex-col items-center justify-center gap-2 px-6 py-24 text-center">
-      <h1 className="text-xl font-semibold text-slate-900">{title}</h1>
-      {description && <p className="text-sm text-slate-600">{description}</p>}
+      <h1 className="text-xl font-semibold text-ink">{title}</h1>
+      {description && <p className="text-sm text-ink-60">{description}</p>}
       <Link
         href="/"
-        className="mt-4 text-sm font-medium text-indigo-600 hover:text-indigo-500"
+        className="mt-4 text-sm font-medium text-primary hover:text-primary-dark"
       >
         Create a new moment
       </Link>

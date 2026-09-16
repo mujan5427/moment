@@ -25,8 +25,8 @@ interface HeatmapCalendarProps {
 
 /**
  * Result heatmap: month calendar with per-day styling driven by intersection
- * data. Unanimous days use the strongest style; partial days a secondary
- * style with a corner `n/total` badge; empty days are blank.
+ * data. Unanimous days use the strongest green; partial days a green-family
+ * ramp; empty days the subtle wash. Orange is reserved for user selection.
  */
 export function HeatmapCalendar({
   minDate,
@@ -62,11 +62,11 @@ export function HeatmapCalendar({
           onClick={() => setMonth((m) => addMonths(m.year, m.month1, -1))}
           disabled={!canGoPrev}
           aria-label="Previous month"
-          className="rounded-full px-3 py-2 text-lg text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-300"
+          className="rounded-full px-3 py-2 text-lg text-ink-60 hover:bg-subtle disabled:cursor-not-allowed disabled:text-ink-45"
         >
           ‹
         </button>
-        <div className="text-base font-semibold text-slate-800">
+        <div className="text-base font-semibold text-ink">
           {monthLabel(year, month1)}
         </div>
         <button
@@ -74,13 +74,13 @@ export function HeatmapCalendar({
           onClick={() => setMonth((m) => addMonths(m.year, m.month1, 1))}
           disabled={!canGoNext}
           aria-label="Next month"
-          className="rounded-full px-3 py-2 text-lg text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:text-slate-300"
+          className="rounded-full px-3 py-2 text-lg text-ink-60 hover:bg-subtle disabled:cursor-not-allowed disabled:text-ink-45"
         >
           ›
         </button>
       </div>
 
-      <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium uppercase tracking-wide text-slate-500">
+      <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium uppercase tracking-wide text-ink-60">
         {WEEKDAY_LABELS_SUN.map((w) => (
           <div key={w} className="py-1">
             {w}
@@ -97,24 +97,25 @@ export function HeatmapCalendar({
 
           let stateClass: string;
           if (!cell.inMonth) {
-            stateClass = "text-slate-300";
+            stateClass = "text-ink-45";
           } else if (!inRange) {
-            stateClass = "text-slate-300";
+            stateClass = "text-ink-45";
           } else if (entry?.isUnanimous) {
+            // Black label on #34C782 — white fails contrast on this green.
             stateClass =
-              "bg-emerald-600 text-white font-semibold shadow-sm hover:bg-emerald-500";
+              "bg-success text-ink font-semibold hover:brightness-95";
           } else if (hasData) {
             // Secondary style, ramped by fraction of participants.
             const frac = entry ? entry.count / Math.max(entry.total, 1) : 0;
             const tone =
               frac >= 0.66
-                ? "bg-emerald-200 text-emerald-900 hover:bg-emerald-300"
+                ? "bg-success-most text-success-ink hover:brightness-95"
                 : frac >= 0.34
-                  ? "bg-emerald-100 text-emerald-900 hover:bg-emerald-200"
-                  : "bg-emerald-50 text-emerald-900 hover:bg-emerald-100";
+                  ? "bg-success-some text-success-ink hover:brightness-95"
+                  : "bg-success-few text-success-ink hover:brightness-95";
             stateClass = tone;
           } else {
-            stateClass = "bg-slate-50 text-slate-500";
+            stateClass = "bg-subtle text-ink-45";
           }
 
           return (
@@ -132,12 +133,12 @@ export function HeatmapCalendar({
             >
               {cell.day}
               {entry && !entry.isUnanimous && entry.count > 0 && (
-                <span className="absolute -top-1 -right-1 rounded-full bg-slate-900 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white shadow">
+                <span className="absolute -top-1 -right-1 rounded-full bg-ink px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary-text shadow">
                   {entry.count}/{entry.total}
                 </span>
               )}
               {entry?.isUnanimous && (
-                <span className="absolute -top-1 -right-1 rounded-full bg-white/95 px-1.5 py-0.5 text-[10px] font-bold leading-none text-emerald-700 shadow">
+                <span className="absolute -top-1 -right-1 rounded-full bg-surface px-1.5 py-0.5 text-[10px] font-bold leading-none text-success-ink shadow">
                   ★
                 </span>
               )}
@@ -153,21 +154,21 @@ export function HeatmapCalendar({
 
 function Legend({ total }: { total: number }) {
   return (
-    <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-slate-600">
+    <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-ink-60">
       <span className="inline-flex items-center gap-1.5">
-        <span className="inline-block h-3 w-3 rounded-sm bg-emerald-600" />
+        <span className="inline-block h-3 w-3 rounded-sm bg-success" />
         Unanimous ({total} of {total})
       </span>
       <span className="inline-flex items-center gap-1.5">
-        <span className="inline-block h-3 w-3 rounded-sm bg-emerald-200" />
+        <span className="inline-block h-3 w-3 rounded-sm bg-success-most" />
         Most
       </span>
       <span className="inline-flex items-center gap-1.5">
-        <span className="inline-block h-3 w-3 rounded-sm bg-emerald-100" />
+        <span className="inline-block h-3 w-3 rounded-sm bg-success-some" />
         Some
       </span>
       <span className="inline-flex items-center gap-1.5">
-        <span className="inline-block h-3 w-3 rounded-sm bg-slate-50 ring-1 ring-slate-200" />
+        <span className="inline-block h-3 w-3 rounded-sm bg-subtle ring-1 ring-border" />
         Nobody
       </span>
     </div>

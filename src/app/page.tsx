@@ -97,7 +97,7 @@ export default function HomePage() {
         >
           <div
             role="status"
-            className={`rounded-full bg-slate-900/90 px-4 py-2 text-sm font-medium text-white shadow-lg ring-1 ring-black/5 transition-all duration-200 ease-out ${
+            className={`rounded-full bg-success px-4 py-2 text-sm font-medium text-ink shadow-lg ring-1 ring-success-ink/10 transition-all duration-200 ease-out ${
               toastVisible
                 ? "translate-y-0 opacity-100"
                 : "pointer-events-none -translate-y-2 opacity-0"
@@ -107,17 +107,17 @@ export default function HomePage() {
           </div>
         </div>
         <header>
-          <div className="text-sm font-medium text-indigo-600">Moment created</div>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900">
+          <div className="text-sm font-medium text-success">Moment created</div>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-ink">
             {created.title}
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-ink-60">
             {created.date_start} → {created.date_end}
           </p>
         </header>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <label className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <section className="card p-4">
+          <label className="eyebrow">
             Share this link
           </label>
           <div className="mt-2 flex items-center gap-2">
@@ -125,22 +125,22 @@ export default function HomePage() {
               readOnly
               value={created.invite_url}
               onFocus={(e) => e.currentTarget.select()}
-              className="flex-1 truncate rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800"
+              className="field flex-1 truncate py-2 text-sm"
             />
             <button
               type="button"
               onClick={copyLink}
-              className="rounded-xl bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+              className="btn-primary shrink-0 px-3 py-2"
             >
               {copyState === "copied" ? "Copied!" : "Copy"}
             </button>
           </div>
           {copyState === "error" && (
-            <p className="mt-2 text-xs text-rose-600">
+            <p className="mt-2 text-xs text-error">
               Couldn&apos;t copy automatically. Select the link above and copy it.
             </p>
           )}
-          <p className="mt-3 text-xs text-slate-500">
+          <p className="hint mt-3">
             There&apos;s no login. Anyone with the link can vote — keep the link
             so you can come back to check the results.
           </p>
@@ -149,7 +149,7 @@ export default function HomePage() {
         <div className="flex flex-col gap-2 sm:flex-row">
           <Link
             href={`/m/${created.invite_token}`}
-            className="flex-1 rounded-xl bg-slate-900 py-3 text-center text-sm font-medium text-white hover:bg-slate-800"
+            className="btn-primary flex-1"
           >
             Open the moment
           </Link>
@@ -160,7 +160,7 @@ export default function HomePage() {
               setTitle("");
               setCopyState("idle");
             }}
-            className="flex-1 rounded-xl bg-white py-3 text-center text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-100"
+            className="btn-outline flex-1"
           >
             Create another
           </button>
@@ -172,10 +172,10 @@ export default function HomePage() {
   return (
     <main className="mx-auto flex min-h-screen max-w-lg flex-col gap-6 px-5 py-10 sm:py-16">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">
           Moment
         </h1>
-        <p className="mt-1 text-sm text-slate-600">
+        <p className="mt-1 text-sm text-ink-60">
           Find a date that works for everyone. No login — just create a moment,
           share the link, and see the overlap.
         </p>
@@ -183,10 +183,10 @@ export default function HomePage() {
 
       <form
         onSubmit={onSubmit}
-        className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+        className="card flex flex-col gap-4 p-5"
       >
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="title" className="text-sm font-medium text-slate-800">
+          <label htmlFor="title" className="label">
             What are we planning?
           </label>
           <input
@@ -195,7 +195,7 @@ export default function HomePage() {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Team offsite, Sunday brunch, board game night…"
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+            className="field"
             maxLength={200}
             required
           />
@@ -203,7 +203,7 @@ export default function HomePage() {
 
         <div className="grid grid-cols-2 gap-3">
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="start" className="text-sm font-medium text-slate-800">
+            <label htmlFor="start" className="label">
               Vote from
             </label>
             <input
@@ -211,12 +211,12 @@ export default function HomePage() {
               type="date"
               value={dateStart}
               onChange={(e) => setDateStart(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+              className="field"
               required
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="end" className="text-sm font-medium text-slate-800">
+            <label htmlFor="end" className="label">
               Vote to
             </label>
             <input
@@ -225,14 +225,14 @@ export default function HomePage() {
               value={dateEnd}
               min={dateStart}
               onChange={(e) => setDateEnd(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-base outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
+              className="field"
               required
             />
           </div>
         </div>
 
         {(formError || createMutation.error) && (
-          <div className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 ring-1 ring-rose-200">
+          <div className="alert-error">
             {formError ?? (createMutation.error as Error).message}
           </div>
         )}
@@ -240,7 +240,7 @@ export default function HomePage() {
         <button
           type="submit"
           disabled={createMutation.isPending}
-          className="rounded-xl bg-indigo-600 py-3 text-sm font-medium text-white shadow-sm hover:bg-indigo-500 disabled:cursor-not-allowed disabled:bg-indigo-400"
+          className="btn-primary w-full"
         >
           {createMutation.isPending
             ? "Creating…"
