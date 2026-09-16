@@ -1,1 +1,65 @@
 @import "tailwindcss";
+
+/*
+ * Design tokens from repo-root DESIGN.md (Inline-inspired palette).
+ * Orange = intent (CTA, selected days). Green = outcome (heatmap, success).
+ */
+@theme {
+  --color-primary: #ff850e;
+  --color-primary-text: #ffffff;
+  --color-primary-dark: #ea6510;
+  --color-surface: #ffffff;
+  --color-subtle: #f5f5f5;
+  --color-ink: #000000;
+  --color-ink-75: #404040;
+  --color-ink-60: #666666;
+  --color-ink-45: #8c8c8c;
+  --color-border: #cccccc;
+  --color-divider: #e6e6e6;
+  --color-error: #f22d00;
+  --color-error-wash: color-mix(in srgb, #f22d00 12%, white);
+  --color-success: #34c782;
+  --color-success-ink: color-mix(in srgb, #34c782 42%, black);
+  --color-success-most: color-mix(in srgb, #34c782 42%, white);
+  --color-success-some: color-mix(in srgb, #34c782 24%, white);
+  --color-success-few: color-mix(in srgb, #34c782 12%, white);
+  --color-success-wash: color-mix(in srgb, #34c782 12%, white);
+}
+
+@layer components {
+  .btn-primary {
+    @apply rounded-xl bg-primary py-3 text-center text-sm font-medium text-primary-text hover:bg-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:cursor-not-allowed disabled:bg-subtle disabled:text-ink-45;
+  }
+
+  .btn-secondary {
+    @apply rounded-xl bg-subtle py-3 text-center text-sm font-medium text-ink-75 hover:bg-divider focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30;
+  }
+
+  .btn-outline {
+    @apply rounded-xl bg-surface py-3 text-center text-sm font-medium text-ink-75 ring-1 ring-border hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30;
+  }
+
+  .field {
+    @apply rounded-xl border border-border bg-surface px-3 py-2.5 text-base text-ink outline-none placeholder:text-ink-45 focus:border-primary focus:ring-2 focus:ring-primary/20;
+  }
+
+  .card {
+    @apply rounded-2xl border border-divider bg-surface;
+  }
+
+  .alert-error {
+    @apply rounded-lg bg-error-wash px-3 py-2 text-sm text-error ring-1 ring-error/25;
+  }
+
+  .label {
+    @apply text-sm font-medium text-ink-75;
+  }
+
+  .hint {
+    @apply text-xs text-ink-60;
+  }
+
+  .eyebrow {
+    @apply text-xs font-semibold uppercase tracking-wide text-ink-60;
+  }
+}
