@@ -214,17 +214,18 @@ the token is unknown.
 ## Quality gate
 
 Pull requests and pushes to `master` run `lint`, `typecheck`, `test`,
-`build`, and `api-smoke`. The smoke uses ephemeral Postgres in GitHub Actions
-and a server on `127.0.0.1`. It refuses production Vercel
-(`moment-self.vercel.app`) and production Supabase
-(`db.nbdjmbupsqvmyreetixx.supabase.co`). Production ships by Vercel Promote,
-not by merging. Details and the bypass rule: [docs/quality-gate.md](docs/quality-gate.md).
+`build`, `api-smoke`, and `e2e`. Those jobs are signal-only: visible on the
+pull request, not GitHub required checks. The smoke and e2e use ephemeral
+Postgres in GitHub Actions and a server on `127.0.0.1`. They refuse production
+Vercel (`moment-self.vercel.app`) and production Supabase
+(`db.nbdjmbupsqvmyreetixx.supabase.co`). Merging `master` auto-deploys
+production on Vercel. Details: [docs/quality-gate.md](docs/quality-gate.md).
 
 ## Project layout
 
 ```
 docs/
-  quality-gate.md                            Required checks, production refusal, Promote
+  quality-gate.md                            CI signals, production refusal, auto-deploy
 prisma/
   schema.prisma                              Prisma models + datasource (url + directUrl)
   migrations/                                SQL migrations

@@ -1,11 +1,17 @@
 # Quality gate (AWA-48)
 
-Merges to `master` stay blocked until the GitHub Actions checks below are
-green. This gate does not deploy production, and it does not call production.
+CI on pull requests and on pushes to `master` is **signal-only**. The jobs
+below are visible on the pull request. They are not GitHub required checks.
+This file does not block merges, does not turn auto-merge off, and does not
+control GitHub or Vercel settings.
 
-Client E2E is signal-only. It does not block merge. See below.
+Merging into `master` auto-deploys production on Vercel. A red or missing
+check does not stop that deploy. There is no Promote step in front of it.
 
-## Required checks
+The jobs do not call production. `api-smoke` and `e2e` refuse production
+Vercel and production Supabase targets.
+
+## CI signals
 
 Workflow: `.github/workflows/ci.yml`, on pull requests and on pushes to
 `master`.
@@ -17,6 +23,11 @@ Workflow: `.github/workflows/ci.yml`, on pull requests and on pushes to
 | `test`       | `npm test` (unit tests plus the smoke config guard)                         |
 | `build`      | `npm run build`                                                              |
 | `api-smoke`  | Ephemeral Postgres, migrations, local server, `npm run api-smoke`           |
+| `e2e`        | Same local stack as `api-smoke`, then `npm run test:e2e` (Playwright)       |
+
+`lint`, `typecheck`, `test`, `build`, `api-smoke`, and `e2e` are the same
+kind of signal. A red job stays visible on the pull request. It does not
+block merge.
 
 `api-smoke` starts Postgres 16 as a GitHub Actions service container, applies
 `prisma migrate deploy`, builds the app, and listens on `127.0.0.1:3000`.
@@ -58,14 +69,14 @@ The spec drives the real UI, not the HTTP API:
    accessible names. Shared days are `{date}, 2 of 2 available`. A day only
    one person picked is `{date}, 1 of 2 available` and is not a unanimous chip.
 
-`e2e` is not a required status check. A red `e2e` shows on the pull request
-and does not block merge. Branch protection still requires only `lint`,
-`typecheck`, `test`, `build`, and `api-smoke`.
+`e2e` is signal-only, as are `lint`, `typecheck`, `test`, `build`, and
+`api-smoke`. A red `e2e` shows on the pull request and does not block merge.
+None of those jobs is a required status check.
 
 A break on that path turns `e2e` red: if create, copy, either submit, or the
 unanimous heatmap labels are missing or wrong, `npm run test:e2e` exits
 non-zero and the job fails. The workflow does not set `continue-on-error` on
-`e2e`.
+`e2e`. The failed job is still only a signal.
 
 ## Production is refused
 
@@ -86,27 +97,13 @@ The check fails if any of those values contains:
 No GitHub secret is required for this workflow. Do not add production
 `DATABASE_URL` or the production app URL to the job.
 
-## Promote, not auto-deploy
+The same guard runs for `e2e` before migrate. Do not point `E2E_BASE_URL`,
+`SMOKE_BASE_URL`, or the database URLs at production Vercel or production
+Supabase. The workflow does not skip `api-smoke` or `e2e` when that
+configuration is missing or unsafe.
 
-A green check on `master` is not a production release. Turn off Vercel’s
-automatic production deployment for `master`. Ship with **Promote** of a
-deployment that has already passed this gate.
+## Production auto-deploy
 
-## Bypass
-
-Bypass is denied by default. A red required check stays red; the workflow does
-not skip `api-smoke` when configuration is missing.
-
-Overriding branch protection takes an explicit note on the pull request from
-the person accepting the risk: why the override is needed, and confirmation
-that production Vercel and production Supabase were not used as the test target.
-
-## Branch protection
-
-On `master`, require these status checks before merging:
-
-- `lint`
-- `typecheck`
-- `test`
-- `build`
-- `api-smoke`
+Merging into `master` auto-deploys production on Vercel. A green CI run is a
+signal on the pull request and on the `master` push. It is not a release
+gate, and this file does not insert a Promote step.
