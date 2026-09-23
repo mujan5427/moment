@@ -67,7 +67,8 @@ npm run prisma:generate
 npm run prisma:migrate -- --name init
 ```
 
-In production / CI (Supabase) use:
+Against a database you have already configured (local Postgres, or a
+production deploy) use:
 
 ```bash
 npm run prisma:migrate:deploy
@@ -203,15 +204,27 @@ the token is unknown.
 | `npm run start`                 | Run the production build.                             |
 | `npm run lint`                  | ESLint (Next.js config).                              |
 | `npm run typecheck`             | `tsc --noEmit`.                                       |
-| `npm test`                      | Run unit tests (Node's built-in test runner).         |
+| `npm test`                      | Unit tests plus the api-smoke config guard.          |
+| `npm run api-smoke`             | HTTP smoke against loopback. Refuses production hosts. See [docs/quality-gate.md](docs/quality-gate.md). |
 | `npm run prisma:generate`       | Regenerate the Prisma client.                         |
 | `npm run prisma:migrate`        | Create + apply a migration in dev.                    |
-| `npm run prisma:migrate:deploy` | Apply pending migrations (CI / production).           |
+| `npm run prisma:migrate:deploy` | Apply pending migrations to the configured database.  |
 | `npm run prisma:studio`         | Open Prisma Studio.                                   |
+
+## Quality gate
+
+Pull requests and pushes to `master` run `lint`, `typecheck`, `test`,
+`build`, and `api-smoke`. The smoke uses ephemeral Postgres in GitHub Actions
+and a server on `127.0.0.1`. It refuses production Vercel
+(`moment-self.vercel.app`) and production Supabase
+(`db.nbdjmbupsqvmyreetixx.supabase.co`). Production ships by Vercel Promote,
+not by merging. Details and the bypass rule: [docs/quality-gate.md](docs/quality-gate.md).
 
 ## Project layout
 
 ```
+docs/
+  quality-gate.md                            Required checks, production refusal, Promote
 prisma/
   schema.prisma                              Prisma models + datasource (url + directUrl)
   migrations/                                SQL migrations
