@@ -1,0 +1,113 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const START = "2026-10-01";
+const END = "2026-10-07";
+const SHARED = ["2026-10-02", "2026-10-03"] as const;
+const ONLY_ADA = "2026-10-04";
+
+/** Same UTC short date the heatmap chips use (`formatShortDate`, en-US). */
+function shortDate(iso: string): string {
+  const [year, month, day] = iso.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(year, month - 1, day)));
+}
+
+async function submitDays(page: Page, name: string, days: readonly string[]) {
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.getByLabel("Your display name").fill(name);
+  for (const day of days) {
+    await page.getByRole("button", { name: day, exact: true }).click();
+  }
+  await page.getByRole("button", { name: "Submit availability" }).click();
+  await expect(page.getByText("Your submission")).toBeVisible();
+}
+
+async function expectUnanimousOverlap(page: Page) {
+  await expect(
+    page.getByText("2 people have submitted. 2 days work for everyone."),
+  ).toBeVisible();
+
+  const chips = page.getByRole("list");
+  await expect(chips.getByRole("button")).toHaveCount(SHARED.length);
+
+  for (const day of SHARED) {
+    await expect(
+      page.getByRole("button", { name: `${day}, 2 of 2 available` }),
+    ).toBeEnabled();
+    await expect(chips.getByRole("button", { name: shortDate(day) })).toBeVisible();
+  }
+
+  await expect(
+    page.getByRole("button", { name: `${ONLY_ADA}, 1 of 2 available` }),
+  ).toBeEnabled();
+  await expect(
+    chips.getByRole("button", { name: shortDate(ONLY_ADA) }),
+  ).toHaveCount(0);
+}
+
+test("creates a moment, shares the link, and shows unanimous overlap", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const title = `E2E brunch ${Date.now().toString(36)}`;
+
+  await page.goto("/en-us");
+  await page.getByLabel("What are we planning?").fill(title);
+  await page.getByLabel("Vote from").fill(START);
+  await page.getByLabel("Vote to").fill(END);
+  await page.getByRole("button", { name: "Create moment & copy link" }).click();
+
+  await expect(page.getByText("Moment created")).toBeVisible();
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+
+  const inviteUrl = await page.getByLabel("Share this link").inputValue();
+  expect(inviteUrl.toLowerCase()).not.toMatch(
+    /vercel\.app|supabase\.co|nbdjmbupsqvmyreetixx/,
+  );
+  const invite = new URL(inviteUrl);
+  expect(["localhost", "127.0.0.1", "::1"]).toContain(invite.hostname);
+  expect(invite.pathname).toMatch(/^\/m\/[\w-]+$/);
+  expect(invite.origin).toBe(new URL(baseURL!).origin);
+
+  const copyButton = page.getByRole("button", { name: "Copied!" });
+  await expect(copyButton).toBeVisible();
+  await copyButton.click();
+  const toast = page.getByRole("status");
+  await expect(toast).toBeVisible();
+  await expect(toast).toHaveText("Link copied");
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe(inviteUrl);
+
+  await page.getByRole("link", { name: "Open the moment" }).click();
+  await expect(page).toHaveURL(/\/en-us\/m\//);
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await submitDays(page, "Ada", [...SHARED, ONLY_ADA]);
+  await expect(page.getByText("Ada — 3 days")).toBeVisible();
+
+  const guest = await browser.newContext({
+    locale: "en-US",
+    timezoneId: "UTC",
+    baseURL,
+  });
+  try {
+    const bo = await guest.newPage();
+    await bo.goto(inviteUrl);
+    await expect(bo).toHaveURL(/\/en-us\/m\//);
+    await expect(bo.getByRole("heading", { name: title })).toBeVisible();
+    await submitDays(bo, "Bo", SHARED);
+    await expect(bo.getByText("Bo — 2 days")).toBeVisible();
+    await expectUnanimousOverlap(bo);
+
+    await page.reload();
+    await expect(page.getByRole("heading", { name: title })).toBeVisible();
+    await expectUnanimousOverlap(page);
+  } finally {
+    await guest.close();
+  }
+});

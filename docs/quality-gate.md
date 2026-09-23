@@ -3,7 +3,7 @@
 Merges to `master` stay blocked until the GitHub Actions checks below are
 green. This gate does not deploy production, and it does not call production.
 
-Playwright is out of scope for this wave.
+Client E2E is signal-only. It does not block merge. See below.
 
 ## Required checks
 
@@ -34,6 +34,38 @@ and no Vercel Preview database.
 
 Each run uses a unique moment title, so a long-lived local database can be
 reused. CI throws the database away.
+
+## Client E2E (signal only)
+
+Job `e2e` in `.github/workflows/ci.yml` runs one Playwright happy path
+(`npm run test:e2e`) in Chromium. It uses the same ephemeral Postgres,
+`prisma migrate deploy`, and `next start` on `127.0.0.1:3000` as `api-smoke`.
+`node scripts/api-smoke.mjs --check` runs before migrate. Playwright loads
+`playwright.config.ts`, which calls `assertSafeTargets` from
+`scripts/smoke-targets.mjs` (the same guard as `api-smoke`) with the E2E base
+URL (`E2E_BASE_URL`, else `SMOKE_BASE_URL`, else `http://127.0.0.1:3000`).
+There is no production Vercel host and no production Supabase host in that
+config.
+
+The spec drives the real UI, not the HTTP API:
+
+1. Create a moment on `/en-us` (title, vote-from, vote-to).
+2. Read the share link and copy it. The link must be loopback, and must not
+   contain `vercel.app`, `supabase.co`, or `nbdjmbupsqvmyreetixx`.
+3. Open that link as two participants (separate browser contexts) and submit
+   availability on the calendar.
+4. Assert the overlap copy, the "Works for everyone" chips, and the heatmap
+   accessible names. Shared days are `{date}, 2 of 2 available`. A day only
+   one person picked is `{date}, 1 of 2 available` and is not a unanimous chip.
+
+`e2e` is not a required status check. A red `e2e` shows on the pull request
+and does not block merge. Branch protection still requires only `lint`,
+`typecheck`, `test`, `build`, and `api-smoke`.
+
+A break on that path turns `e2e` red: if create, copy, either submit, or the
+unanimous heatmap labels are missing or wrong, `npm run test:e2e` exits
+non-zero and the job fails. The workflow does not set `continue-on-error` on
+`e2e`.
 
 ## Production is refused
 
