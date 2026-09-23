@@ -139,9 +139,12 @@ export default function HomePage() {
         </header>
 
         <section className="card p-4">
-          <label className="eyebrow">{t("share")}</label>
+          <label htmlFor="invite-url" className="eyebrow">
+            {t("share")}
+          </label>
           <div className="mt-2 flex items-center gap-2">
             <input
+              id="invite-url"
               readOnly
               value={created.invite_url}
               onFocus={(e) => e.currentTarget.select()}
