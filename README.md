@@ -214,18 +214,21 @@ the token is unknown.
 ## Quality gate
 
 Pull requests and pushes to `master` run `lint`, `typecheck`, `test`,
-`build`, `api-smoke`, and `e2e`. Those jobs are signal-only: visible on the
-pull request, not GitHub required checks. The smoke and e2e use ephemeral
-Postgres in GitHub Actions and a server on `127.0.0.1`. They refuse production
-Vercel (`moment-self.vercel.app`) and production Supabase
-(`db.nbdjmbupsqvmyreetixx.supabase.co`). Merging `master` auto-deploys
-production on Vercel. Details: [docs/quality-gate.md](docs/quality-gate.md).
+`build`, `api-smoke`, and `e2e`. If any of those jobs is red, do not merge
+into `master`. Whoever merges is responsible: fix the red job first. Until
+Staff re-enables GitHub required checks, GitHub may still allow a hard merge.
+The written rule still forbids that merge, and the person who merges owns the
+risk. The smoke and e2e use ephemeral Postgres in GitHub Actions and a server
+on `127.0.0.1`. They refuse production Vercel (`moment-self.vercel.app`) and
+production Supabase (`db.nbdjmbupsqvmyreetixx.supabase.co`). Merging `master`
+auto-deploys production on Vercel. There is no Promote step. Details:
+[docs/quality-gate.md](docs/quality-gate.md).
 
 ## Project layout
 
 ```
 docs/
-  quality-gate.md                            CI signals, production refusal, auto-deploy
+  quality-gate.md                            Do not merge red CI; production refusal; auto-deploy
 prisma/
   schema.prisma                              Prisma models + datasource (url + directUrl)
   migrations/                                SQL migrations

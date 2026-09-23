@@ -1,33 +1,49 @@
-# Quality gate (AWA-48)
+# Quality gate
 
-CI on pull requests and on pushes to `master` is **signal-only**. The jobs
-below are visible on the pull request. They are not GitHub required checks.
-This file does not block merges, does not turn auto-merge off, and does not
-control GitHub or Vercel settings.
+Any failing CI check on a pull request means **do not merge into `master`**.
+Whoever merges is responsible. A red job is fixed first, then the pull request
+is merged.
 
-Merging into `master` auto-deploys production on Vercel. A red or missing
-check does not stop that deploy. There is no Promote step in front of it.
+The rule covers every job in `.github/workflows/ci.yml`:
 
-The jobs do not call production. `api-smoke` and `e2e` refuse production
-Vercel and production Supabase targets.
+- `lint`
+- `typecheck`
+- `test`
+- `build`
+- `api-smoke`
+- `e2e`
 
-## CI signals
+One red job among those six is enough. Do not merge that pull request into
+`master`.
+
+GitHub required checks and rulesets may still be off while Staff evaluates
+them separately. Until Staff re-enables those checks, GitHub may still allow
+a hard merge of a red pull request. The written rule still forbids that
+merge. The person who merges owns the risk.
+
+This page records the process rule. It does not change GitHub settings or
+Vercel settings.
+
+Merging into `master` auto-deploys production on Vercel. There is no Promote
+step in front of that deploy. The jobs do not call production. `api-smoke`
+and `e2e` refuse production Vercel and production Supabase targets.
+
+## CI checks
 
 Workflow: `.github/workflows/ci.yml`, on pull requests and on pushes to
 `master`.
 
-| Check        | What it runs                                                                 |
-| ------------ | ---------------------------------------------------------------------------- |
-| `lint`       | `npm run lint`                                                               |
-| `typecheck`  | `npm run typecheck`                                                          |
-| `test`       | `npm test` (unit tests plus the smoke config guard)                         |
-| `build`      | `npm run build`                                                              |
-| `api-smoke`  | Ephemeral Postgres, migrations, local server, `npm run api-smoke`           |
-| `e2e`        | Same local stack as `api-smoke`, then `npm run test:e2e` (Playwright)       |
+| Check       | What it runs                                                           |
+| ----------- | ---------------------------------------------------------------------- |
+| `lint`      | `npm run lint`                                                         |
+| `typecheck` | `npm run typecheck`                                                    |
+| `test`      | `npm test` (unit tests plus the smoke config guard)                    |
+| `build`     | `npm run build`                                                        |
+| `api-smoke` | Ephemeral Postgres, migrations, local server, `npm run api-smoke`      |
+| `e2e`       | Same local stack as `api-smoke`, then `npm run test:e2e` (Playwright)  |
 
-`lint`, `typecheck`, `test`, `build`, `api-smoke`, and `e2e` are the same
-kind of signal. A red job stays visible on the pull request. It does not
-block merge.
+If `lint`, `typecheck`, `test`, `build`, `api-smoke`, or `e2e` is red, do not
+merge the pull request into `master`.
 
 `api-smoke` starts Postgres 16 as a GitHub Actions service container, applies
 `prisma migrate deploy`, builds the app, and listens on `127.0.0.1:3000`.
@@ -46,7 +62,7 @@ and no Vercel Preview database.
 Each run uses a unique moment title, so a long-lived local database can be
 reused. CI throws the database away.
 
-## Client E2E (signal only)
+## Client E2E
 
 Job `e2e` in `.github/workflows/ci.yml` runs one Playwright happy path
 (`npm run test:e2e`) in Chromium. It uses the same ephemeral Postgres,
@@ -69,14 +85,13 @@ The spec drives the real UI, not the HTTP API:
    accessible names. Shared days are `{date}, 2 of 2 available`. A day only
    one person picked is `{date}, 1 of 2 available` and is not a unanimous chip.
 
-`e2e` is signal-only, as are `lint`, `typecheck`, `test`, `build`, and
-`api-smoke`. A red `e2e` shows on the pull request and does not block merge.
-None of those jobs is a required status check.
+A red `e2e` is the same stop as a red `lint`, `typecheck`, `test`, `build`,
+or `api-smoke`: do not merge into `master` until it is green.
 
 A break on that path turns `e2e` red: if create, copy, either submit, or the
 unanimous heatmap labels are missing or wrong, `npm run test:e2e` exits
 non-zero and the job fails. The workflow does not set `continue-on-error` on
-`e2e`. The failed job is still only a signal.
+`e2e`.
 
 ## Production is refused
 
@@ -104,6 +119,7 @@ configuration is missing or unsafe.
 
 ## Production auto-deploy
 
-Merging into `master` auto-deploys production on Vercel. A green CI run is a
-signal on the pull request and on the `master` push. It is not a release
-gate, and this file does not insert a Promote step.
+Merging into `master` auto-deploys production on Vercel. There is no Promote
+step. A green run of `lint`, `typecheck`, `test`, `build`, `api-smoke`, and
+`e2e` is what the process requires before that merge. The merge is the
+production release.
