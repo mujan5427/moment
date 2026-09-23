@@ -74,9 +74,12 @@ test("creates a moment, shares the link, and shows unanimous overlap", async ({
   expect(invite.pathname).toMatch(/^\/m\/[\w-]+$/);
   expect(invite.origin).toBe(new URL(baseURL!).origin);
 
-  await page.getByRole("button", { name: /^Copy/ }).click();
-  await expect(page.getByRole("button", { name: "Copied!" })).toBeVisible();
-  await expect(page.getByRole("status", { name: "Link copied" })).toBeVisible();
+  const copyButton = page.getByRole("button", { name: "Copied!" });
+  await expect(copyButton).toBeVisible();
+  await copyButton.click();
+  const toast = page.getByRole("status");
+  await expect(toast).toBeVisible();
+  await expect(toast).toHaveText("Link copied");
   await expect
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))
     .toBe(inviteUrl);
