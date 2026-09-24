@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test": "node --test --experimental-strip-types 'src/**/*.test.ts' 'scripts/**/*.test.mjs'",
+    "test": "node scripts/run-unit.mjs",
     "api-smoke": "node scripts/api-smoke.mjs",
     "test:e2e": "playwright test",
     "prisma:generate": "prisma generate",

@@ -129,8 +129,8 @@ jobs:
           fi
           npm run api-smoke
 
-  # Signal only: a red e2e is visible and does not block merge.
-  # Required checks stay lint, typecheck, test, build, and api-smoke.
+  # Required gate, same as lint, typecheck, test, build, and api-smoke.
+  # Every Playwright test must pass. Do not set continue-on-error.
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 25
