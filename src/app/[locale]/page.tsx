@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { api } from "@/lib/api";
 import { useCreateDraft } from "@/lib/drafts";
+import { addLocalCreated } from "@/lib/localCreated";
 import { useApiErrorMessage } from "@/lib/useApiErrorMessage";
 import { createMomentSchema } from "@/lib/validators/moment";
 import { Link } from "@/i18n/navigation";
@@ -54,6 +55,12 @@ export default function HomePage() {
     mutationFn: (input: Parameters<typeof api.createMoment>[0]) =>
       api.createMoment(input),
     onSuccess: async (moment, variables) => {
+      addLocalCreated({
+        momentId: moment.id,
+        inviteToken: moment.invite_token,
+        title: variables.title,
+        createdAt: new Date().toISOString(),
+      });
       setCreated({
         ...moment,
         title: variables.title,

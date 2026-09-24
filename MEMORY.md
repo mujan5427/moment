@@ -32,6 +32,7 @@ One line per entry:
 - 2026-09-24 | A merge to master was assumed to wait for a release step | Vercel auto-deploys production on merge to master | Treat that merge as the production release; there is no Promote | docs/quality-gate.md
 - 2026-09-24 | A second person on the same invite reused a display name and could overwrite the first | Availability belongs to one participant | Same invite plus a duplicate display name must return 409 display_name_taken and must not overwrite the other participant | docs/quality-gate.md
 - 2026-09-24 | Commit subjects or trailers attributed the change or broke the message rules | Message rules live in AGENTS.md and hooks can re-add a trailer | English Conventional Commits; no AI, Cursor, or agent attribution; no Co-authored-by | AGENTS.md
+- 2026-09-24 | Moments this browser created had no local record for a later claim | Guest create success only lived in React state | After a successful create, store `{ momentId, inviteToken, title?, createdAt }` under `moment.created.v1`, deduped by momentId, separate from participants; the list is a same-device bridge, not ownership | AWA-55
 
 ## Promoted
 
