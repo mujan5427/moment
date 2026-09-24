@@ -1,5 +1,7 @@
 # AGENTS.md
 
+Also read `MEMORY.md` for product learnings and invariants. Keep hard enforceable rules here; do not paste MEMORY history into this file.
+
 ## Commit messages
 
 - Written in English.
