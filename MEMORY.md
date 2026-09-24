@@ -1,0 +1,42 @@
+# MEMORY.md
+
+## Purpose
+
+Durable product learnings for moment. This is not bot chat memory, and it is not a changelog or a TODO dump.
+
+## File split
+
+- `AGENTS.md` — hard enforceable rules.
+- `docs/quality-gate.md` — the merge gate.
+- `MEMORY.md` — learnings and invariants.
+- `docs/memory-archive.md` — optional later home for retired entries. Do not create it until a tidy needs it.
+
+## When to read, write, and tidy
+
+- **Read** on start, before changing product behavior.
+- **Write** after a bugfix or a new invariant, when the work is Done.
+- **Tidy** about monthly, or when Active reaches roughly 30–50 entries. The QA seat owns that tidy in process.
+
+## Promotion
+
+Promote an entry into `AGENTS.md`, `docs/quality-gate.md`, or tests only when it is checkable, repeated or production-hurting, and stable. Never dump the whole of MEMORY into `AGENTS.md`.
+
+## Active
+
+One line per entry:
+
+`- YYYY-MM-DD | symptom | root cause | prevention | refs (ticket/PR)`
+
+- 2026-09-24 | A red CI job was treated as safe to merge | All six jobs are the gate: lint, typecheck, test, build, api-smoke, e2e | Do not merge to master while any of those six is red | docs/quality-gate.md
+- 2026-09-24 | api-smoke or e2e could hit live data | Those jobs are local-only and refuse production hosts | Never run api-smoke or e2e against production Vercel or production Supabase | docs/quality-gate.md
+- 2026-09-24 | A merge to master was assumed to wait for a release step | Vercel auto-deploys production on merge to master | Treat that merge as the production release; there is no Promote | docs/quality-gate.md
+- 2026-09-24 | A second person on the same invite reused a display name and could overwrite the first | Availability belongs to one participant | Same invite plus a duplicate display name must return 409 display_name_taken and must not overwrite the other participant | docs/quality-gate.md
+- 2026-09-24 | Commit subjects or trailers attributed the change or broke the message rules | Message rules live in AGENTS.md and hooks can re-add a trailer | English Conventional Commits; no AI, Cursor, or agent attribution; no Co-authored-by | AGENTS.md
+
+## Promoted
+
+After an entry is promoted into `AGENTS.md`, `docs/quality-gate.md`, or a test, leave a one-line pointer here. Do not paste the history back into those files.
+
+## Archive
+
+Retired entries belong here. When this section grows, move them to `docs/memory-archive.md`.
