@@ -68,6 +68,32 @@ function expectStatus(step, res, status) {
   }
 }
 
+function expectError(step, res, code) {
+  if (res.json?.error !== code) {
+    throw new Error(`${step}: expected error ${code} (${snippet(res)})`);
+  }
+}
+
+async function requestRaw(base, method, path, body) {
+  const url = new URL(path, base.endsWith("/") ? base : `${base}/`);
+  const response = await fetch(url, {
+    method,
+    headers: { "content-type": "application/json" },
+    body,
+    signal: AbortSignal.timeout(20_000),
+  });
+  const text = await response.text();
+  let json = null;
+  if (text) {
+    try {
+      json = JSON.parse(text);
+    } catch {
+      json = null;
+    }
+  }
+  return { status: response.status, json, text };
+}
+
 /**
  * @param {string} base
  */
@@ -91,6 +117,56 @@ export async function runFlow(base) {
   if (inviteUrl.toLowerCase().includes("vercel.app") || inviteUrl.toLowerCase().includes("supabase.co")) {
     throw new Error("create moment: invite_url points at Vercel or Supabase; refusing to continue");
   }
+  if (!inviteUrl.includes(`/m/${token}`)) {
+    throw new Error(`create moment: invite_url missing token (${snippet(created)})`);
+  }
+
+  const loaded = await request(base, "GET", `/api/invite/${token}`);
+  expectStatus("get moment", loaded, 200);
+  if (loaded.json?.title !== title || loaded.json?.date_start !== "2026-10-01" || loaded.json?.date_end !== "2026-10-07") {
+    throw new Error(`get moment: payload mismatch (${snippet(loaded)})`);
+  }
+
+  const empty = await request(base, "GET", `/api/invite/${token}/intersection`);
+  expectStatus("empty intersection", empty, 200);
+  if (!Array.isArray(empty.json?.dates) || empty.json.dates.length !== 7) {
+    throw new Error(`empty intersection: expected 7 days (${snippet(empty)})`);
+  }
+  for (const row of empty.json.dates) {
+    if (row.count !== 0 || row.total !== 0 || row.isUnanimous !== false) {
+      throw new Error(`empty intersection: ${row.date} should be zeroed (${JSON.stringify(row)})`);
+    }
+  }
+
+  const badJson = await requestRaw(base, "POST", "/api/moments", "not-json");
+  expectStatus("create invalid JSON", badJson, 400);
+  expectError("create invalid JSON", badJson, "invalid_request");
+
+  const inverted = await request(base, "POST", "/api/moments", {
+    title: `${title} inverted`,
+    date_start: "2026-10-07",
+    date_end: "2026-10-01",
+  });
+  expectStatus("create inverted range", inverted, 400);
+  expectError("create inverted range", inverted, "invalid_request");
+
+  const impossible = await request(base, "POST", "/api/moments", {
+    title: `${title} impossible`,
+    date_start: "2026-02-31",
+    date_end: "2026-03-01",
+  });
+  expectStatus("create impossible date", impossible, 400);
+
+  const blankTitle = await request(base, "POST", "/api/moments", {
+    title: "   ",
+    date_start: "2026-10-01",
+    date_end: "2026-10-07",
+  });
+  expectStatus("create blank title", blankTitle, 400);
+
+  const missingMoment = await request(base, "GET", "/api/invite/smoke-token-does-not-exist");
+  expectStatus("unknown invite", missingMoment, 404);
+  expectError("unknown invite", missingMoment, "moment_not_found");
 
   const ada = await request(base, "PUT", `/api/invite/${token}/availability`, {
     display_name: "Ada",
@@ -159,8 +235,88 @@ export async function runFlow(base) {
     "/api/invite/smoke-token-does-not-exist/intersection",
   );
   expectStatus("unknown token", unknown, 404);
-  if (unknown.json?.error !== "moment_not_found") {
-    throw new Error(`unknown token: expected error moment_not_found (${snippet(unknown)})`);
+  expectError("unknown token", unknown, "moment_not_found");
+
+  const unknownPut = await request(base, "PUT", "/api/invite/smoke-token-does-not-exist/availability", {
+    display_name: "Cy",
+    dates: ["2026-10-02"],
+  });
+  expectStatus("availability unknown token", unknownPut, 404);
+  expectError("availability unknown token", unknownPut, "moment_not_found");
+
+  const badAvailability = await requestRaw(
+    base,
+    "PUT",
+    `/api/invite/${token}/availability`,
+    "{",
+  );
+  expectStatus("availability invalid JSON", badAvailability, 400);
+
+  const emptyDates = await request(base, "PUT", `/api/invite/${token}/availability`, {
+    display_name: "Cy",
+    dates: [],
+  });
+  expectStatus("empty dates", emptyDates, 400);
+
+  const missingParticipant = await request(base, "PUT", `/api/invite/${token}/availability`, {
+    participant_id: "participant-does-not-exist",
+    display_name: "Cy",
+    dates: ["2026-10-02"],
+  });
+  expectStatus("unknown participant", missingParticipant, 404);
+  expectError("unknown participant", missingParticipant, "participant_not_found");
+
+  const adaId = ada.json.participant_id;
+  const edited = await request(base, "PUT", `/api/invite/${token}/availability`, {
+    participant_id: adaId,
+    display_name: "Ada",
+    dates: ["2026-10-02", "2026-10-02"],
+  });
+  expectStatus("edit Ada", edited, 200);
+  if (edited.json?.participant_id !== adaId) {
+    throw new Error(`edit Ada: participant_id changed (${snippet(edited)})`);
+  }
+
+  const afterEdit = await request(base, "GET", `/api/invite/${token}/intersection`);
+  expectStatus("intersection after edit", afterEdit, 200);
+  const editedByDate = new Map((afterEdit.json?.dates ?? []).map((row) => [row.date, row]));
+  const oct2 = editedByDate.get("2026-10-02");
+  const oct3 = editedByDate.get("2026-10-03");
+  const oct4 = editedByDate.get("2026-10-04");
+  if (!oct2?.isUnanimous || oct2.count !== 2) {
+    throw new Error(`edit Ada: 2026-10-02 should stay unanimous (${JSON.stringify(oct2)})`);
+  }
+  if (!oct3 || oct3.isUnanimous || oct3.count !== 1 || !oct3.voters?.includes("Bo")) {
+    throw new Error(`edit Ada: 2026-10-03 should be Bo only (${JSON.stringify(oct3)})`);
+  }
+  if (!oct4 || oct4.count !== 0 || oct4.voters?.length) {
+    throw new Error(`edit Ada: 2026-10-04 should be empty (${JSON.stringify(oct4)})`);
+  }
+
+  const renameClash = await request(base, "PUT", `/api/invite/${token}/availability`, {
+    participant_id: adaId,
+    display_name: "Bo",
+    dates: ["2026-10-02"],
+  });
+  expectStatus("rename into taken name", renameClash, 409);
+  expectError("rename into taken name", renameClash, "display_name_taken");
+
+  const bounds = await request(base, "PUT", `/api/invite/${token}/availability`, {
+    display_name: "  Cy  ",
+    dates: ["2026-10-01", "2026-10-07"],
+  });
+  expectStatus("boundary dates", bounds, 200);
+
+  const dayBefore = await request(base, "PUT", `/api/invite/${token}/availability`, {
+    display_name: "Dee",
+    dates: ["2026-09-30"],
+  });
+  expectStatus("day before range", dayBefore, 400);
+
+  const health = await request(base, "GET", "/api/health");
+  expectStatus("health", health, 200);
+  if (health.json?.ok !== true) {
+    throw new Error(`health: expected ok true (${snippet(health)})`);
   }
 
   console.log(`api-smoke: ok (${title})`);

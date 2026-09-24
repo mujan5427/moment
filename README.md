@@ -204,7 +204,8 @@ the token is unknown.
 | `npm run start`                 | Run the production build.                             |
 | `npm run lint`                  | ESLint (Next.js config).                              |
 | `npm run typecheck`             | `tsc --noEmit`.                                       |
-| `npm test`                      | Unit tests plus the api-smoke config guard.          |
+| `npm test`                      | Unit tests, smoke config guard, and ≥90% line/branch/function coverage. See [docs/quality-gate.md](docs/quality-gate.md). |
+| `npm run test:e2e`              | Playwright (Chromium) against a loopback server. All specs must pass. |
 | `npm run api-smoke`             | HTTP smoke against loopback. Refuses production hosts. See [docs/quality-gate.md](docs/quality-gate.md). |
 | `npm run prisma:generate`       | Regenerate the Prisma client.                         |
 | `npm run prisma:migrate`        | Create + apply a migration in dev.                    |
@@ -214,7 +215,9 @@ the token is unknown.
 ## Quality gate
 
 Pull requests and pushes to `master` run `lint`, `typecheck`, `test`,
-`build`, `api-smoke`, and `e2e`. If any of those jobs is red, do not merge
+`build`, `api-smoke`, and `e2e`. `npm test` fails below 90% line, branch,
+and function coverage. `api-smoke` and `e2e` must pass every assertion
+(no `continue-on-error`). If any of those jobs is red, do not merge
 into `master`. Whoever merges is responsible: fix the red job first. Until
 Staff re-enables GitHub required checks, GitHub may still allow a hard merge.
 The written rule still forbids that merge, and the person who merges owns the

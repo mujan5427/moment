@@ -23,6 +23,8 @@ const http = axios.create({
   headers: { "Content-Type": "application/json" },
 });
 
+type JsonClient = Pick<typeof http, "post" | "get" | "put">;
+
 // Response DTOs ------------------------------------------------------------
 
 export interface CreateMomentResponse {
@@ -83,56 +85,60 @@ function extractError(err: unknown): Error {
 
 // Client -------------------------------------------------------------------
 
-export const api = {
-  async createMoment(input: CreateMomentInput): Promise<CreateMomentResponse> {
-    try {
-      const { data } = await http.post<CreateMomentResponse>(
-        "/api/moments",
-        input,
-      );
-      return data;
-    } catch (err) {
-      throw extractError(err);
-    }
-  },
+export function createApi(client: JsonClient) {
+  return {
+    async createMoment(input: CreateMomentInput): Promise<CreateMomentResponse> {
+      try {
+        const { data } = await client.post<CreateMomentResponse>(
+          "/api/moments",
+          input,
+        );
+        return data;
+      } catch (err) {
+        throw extractError(err);
+      }
+    },
 
-  async getMoment(token: string): Promise<MomentByInvite> {
-    try {
-      const { data } = await http.get<MomentByInvite>(
-        `/api/invite/${encodeURIComponent(token)}`,
-      );
-      return data;
-    } catch (err) {
-      throw extractError(err);
-    }
-  },
+    async getMoment(token: string): Promise<MomentByInvite> {
+      try {
+        const { data } = await client.get<MomentByInvite>(
+          `/api/invite/${encodeURIComponent(token)}`,
+        );
+        return data;
+      } catch (err) {
+        throw extractError(err);
+      }
+    },
 
-  async submitAvailability(
-    token: string,
-    input: SubmitAvailabilityInput,
-  ): Promise<SubmitAvailabilityResponse> {
-    try {
-      const { data } = await http.put<SubmitAvailabilityResponse>(
-        `/api/invite/${encodeURIComponent(token)}/availability`,
-        input,
-      );
-      return data;
-    } catch (err) {
-      throw extractError(err);
-    }
-  },
+    async submitAvailability(
+      token: string,
+      input: SubmitAvailabilityInput,
+    ): Promise<SubmitAvailabilityResponse> {
+      try {
+        const { data } = await client.put<SubmitAvailabilityResponse>(
+          `/api/invite/${encodeURIComponent(token)}/availability`,
+          input,
+        );
+        return data;
+      } catch (err) {
+        throw extractError(err);
+      }
+    },
 
-  async getIntersection(token: string): Promise<IntersectionResponse> {
-    try {
-      const { data } = await http.get<IntersectionResponse>(
-        `/api/invite/${encodeURIComponent(token)}/intersection`,
-      );
-      return data;
-    } catch (err) {
-      throw extractError(err);
-    }
-  },
-};
+    async getIntersection(token: string): Promise<IntersectionResponse> {
+      try {
+        const { data } = await client.get<IntersectionResponse>(
+          `/api/invite/${encodeURIComponent(token)}/intersection`,
+        );
+        return data;
+      } catch (err) {
+        throw extractError(err);
+      }
+    },
+  };
+}
+
+export const api = createApi(http);
 
 // React Query key factories keep cache invalidation consistent.
 export const qk = {

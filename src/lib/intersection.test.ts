@@ -56,6 +56,23 @@ describe("computeIntersection", () => {
     assert.deepEqual(byDate.get("2026-09-16")!.nonVoters, ["Ann", "Bo"]);
   });
 
+  it("counts a duplicated date once for that participant", () => {
+    const result = computeIntersection(
+      ["2026-10-02"],
+      [{ displayName: "Ann", dates: ["2026-10-02", "2026-10-02"] }],
+    );
+    assert.equal(result[0]?.count, 1);
+    assert.equal(result[0]?.isUnanimous, true);
+    assert.deepEqual(result[0]?.voters, ["Ann"]);
+  });
+
+  it("returns an empty list when the calendar itself is empty", () => {
+    assert.deepEqual(
+      computeIntersection([], [{ displayName: "Ann", dates: ["2026-10-02"] }]),
+      [],
+    );
+  });
+
   it("preserves the order of the provided calendar dates", () => {
     const dates = ["2026-01-03", "2026-01-01", "2026-01-02"];
     const result = computeIntersection(dates, [

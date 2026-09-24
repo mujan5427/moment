@@ -37,13 +37,41 @@ Workflow: `.github/workflows/ci.yml`, on pull requests and on pushes to
 | ----------- | ---------------------------------------------------------------------- |
 | `lint`      | `npm run lint`                                                         |
 | `typecheck` | `npm run typecheck`                                                    |
-| `test`      | `npm test` (unit tests plus the smoke config guard)                    |
+| `test`      | `npm test` — unit tests, smoke config guard, and ≥90% coverage        |
 | `build`     | `npm run build`                                                        |
 | `api-smoke` | Ephemeral Postgres, migrations, local server, `npm run api-smoke`      |
 | `e2e`       | Same local stack as `api-smoke`, then `npm run test:e2e` (Playwright)  |
 
 If `lint`, `typecheck`, `test`, `build`, `api-smoke`, or `e2e` is red, do not
 merge the pull request into `master`.
+
+## Unit coverage
+
+`npm test` (`scripts/run-unit.mjs`) runs `node --test` with V8 coverage
+(`--experimental-test-coverage`). The `test` job fails when any enforced
+metric is below **90%**.
+
+Node's V8 report has lines, branches, and functions. It does not emit a
+separate statements percentage. Line coverage is the statement equivalent
+and is held to the same 90% threshold. c8 is not used: its Istanbul loader
+does not see modules loaded by Node's native TypeScript stripper, so it
+would not measure this suite.
+
+Include:
+
+- `src/lib/**/*.ts`
+- `src/i18n/routing.ts`
+- `scripts/smoke-targets.mjs`
+
+Exclude (not part of the unit percentage):
+
+- `**/*.test.ts` — the tests themselves
+- `src/lib/prisma.ts` — Prisma Client singleton over the generated client
+- `src/lib/useApiErrorMessage.ts` — thin `next-intl` hook; the key map lives in `src/lib/apiErrorMessage.ts` and is included
+- `src/lib/drafts.tsx`, `src/app/**`, `src/components/**`, `src/middleware.ts`, `src/i18n/navigation.ts`, `src/i18n/request.ts` — Next and React shells, exercised by `api-smoke` and Playwright
+- `scripts/api-smoke.mjs` — HTTP integration script, executed by the `api-smoke` job rather than the unit percentage
+
+There is no `continue-on-error` on `test`. A coverage miss fails the job.
 
 `api-smoke` starts Postgres 16 as a GitHub Actions service container, applies
 `prisma migrate deploy`, builds the app, and listens on `127.0.0.1:3000`.
@@ -57,14 +85,24 @@ and no Vercel Preview database.
 3. Reads `GET /api/invite/:token/intersection` and requires the shared days to be unanimous.
 4. Expects `409` `display_name_taken` when a second participant reuses a display name.
 5. Expects `400` when a date falls outside the moment range.
-6. Expects `404` `moment_not_found` for an unknown invite token.
+6. Expects `404` `moment_not_found` for an unknown invite token on both `GET /api/invite/:token` and the intersection route.
+7. Before anyone submits, expects every day in the range at `count: 0` / `total: 0`.
+8. Expects `400` `invalid_request` for a non-JSON create body, an inverted `date_start` / `date_end`, an impossible calendar date, and a blank title.
+9. Expects `400` for a non-JSON availability body, an empty `dates` array, and a date before `date_start`.
+10. Expects `404` `participant_not_found` for an unknown `participant_id`.
+11. Resubmits with that `participant_id` (duplicate dates collapse) and expects the intersection to drop the removed days.
+12. Expects `409` `display_name_taken` when that participant is renamed onto another participant's name.
+13. Accepts the range endpoints (`date_start` and `date_end`) for a new display name.
+14. Expects `GET /api/health` to return `{ "ok": true }`.
+
+Every assertion runs on each smoke. The script exits non-zero on the first miss. The job does not set `continue-on-error` and does not skip these cases.
 
 Each run uses a unique moment title, so a long-lived local database can be
 reused. CI throws the database away.
 
 ## Client E2E
 
-Job `e2e` in `.github/workflows/ci.yml` runs one Playwright happy path
+Job `e2e` in `.github/workflows/ci.yml` runs the Playwright suite
 (`npm run test:e2e`) in Chromium. It uses the same ephemeral Postgres,
 `prisma migrate deploy`, and `next start` on `127.0.0.1:3000` as `api-smoke`.
 `node scripts/api-smoke.mjs --check` runs before migrate. Playwright loads
@@ -88,10 +126,16 @@ The spec drives the real UI, not the HTTP API:
 A red `e2e` is the same stop as a red `lint`, `typecheck`, `test`, `build`,
 or `api-smoke`: do not merge into `master` until it is green.
 
-A break on that path turns `e2e` red: if create, copy, either submit, or the
-unanimous heatmap labels are missing or wrong, `npm run test:e2e` exits
-non-zero and the job fails. The workflow does not set `continue-on-error` on
-`e2e`.
+The suite is three specs, all required:
+
+1. `e2e/happy-path.spec.ts` — create, copy, two submissions, unanimous labels.
+2. `e2e/display-name-conflict.spec.ts` — a second browser using the same display name sees the taken-name error and can submit under a different name.
+3. `e2e/edit-availability.spec.ts` — the day drawer, edit, and resubmit. A day outside the moment range stays disabled, and the heatmap counts follow the new selection.
+
+A break on any of those paths turns `e2e` red. `npm run test:e2e` must exit
+non-zero if any test fails or is skipped as a critical case. The workflow
+does not set `continue-on-error` on `e2e`. Chromium is the only browser
+project.
 
 ## Production is refused
 

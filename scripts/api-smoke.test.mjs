@@ -124,6 +124,44 @@ describe("api-smoke config guard", () => {
     );
   });
 
+  it("accepts an IPv6 loopback base URL", () => {
+    assert.doesNotThrow(() =>
+      assertSafeTargets({
+        ...localEnv,
+        SMOKE_BASE_URL: "http://[::1]:3000",
+      }),
+    );
+  });
+
+  it("treats a blank required variable as missing", () => {
+    assert.throws(
+      () => assertSafeTargets({ ...localEnv, DATABASE_URL: "   " }),
+      /missing DATABASE_URL/,
+    );
+  });
+
+  it("rejects an unparseable URL and a URL with no host", () => {
+    assert.throws(
+      () => assertSafeTargets({ ...localEnv, DATABASE_URL: "not a url" }),
+      /not a parseable URL/,
+    );
+    assert.throws(
+      () => assertSafeTargets({ ...localEnv, DIRECT_URL: "file:///tmp/moment.db" }),
+      /has no host/,
+    );
+  });
+
+  it("rejects a non-loopback public app URL that is not a known production host", () => {
+    assert.throws(
+      () =>
+        assertSafeTargets({
+          ...localEnv,
+          NEXT_PUBLIC_APP_URL: "http://10.0.0.8:3000",
+        }),
+      /NEXT_PUBLIC_APP_URL host must be loopback/,
+    );
+  });
+
   it("CLI --check exits 0 for loopback targets and does not require a server", () => {
     const result = runCli(localEnv);
     assert.equal(result.status, 0, result.stderr);

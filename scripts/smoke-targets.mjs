@@ -47,7 +47,10 @@ function hostnameOf(name, value) {
   if (!url.hostname) {
     throw new SmokeConfigError(`${name} has no host; refusing to continue`);
   }
-  return url.hostname;
+  // Node reports IPv6 hosts with brackets (`[::1]`). The loopback set stores `::1`.
+  const host = url.hostname;
+  if (host.startsWith("[") && host.endsWith("]")) return host.slice(1, -1);
+  return host;
 }
 
 /**
