@@ -26,6 +26,82 @@ async function submitDays(page: Page, name: string, days: readonly string[]) {
   await expect(page.getByText("Your submission")).toBeVisible();
 }
 
+const CREATED_KEY = "moment.created.v1";
+const PARTICIPANTS_KEY = "moment.participants.v1";
+
+/** Pre-seeded row that create must leave alone (no backfill, no overwrite). */
+const FOREIGN_CREATED = {
+  momentId: "foreign-moment-e2e",
+  inviteToken: "foreign-token-e2e",
+  title: "Leave this alone",
+  createdAt: "2020-01-01T00:00:00.000Z",
+};
+
+type CreatedRow = {
+  momentId: string;
+  inviteToken: string;
+  title?: string;
+  createdAt: string;
+};
+
+async function seedForeignCreated(page: Page) {
+  await page.evaluate(
+    ({ key, row }) => {
+      localStorage.setItem(key, JSON.stringify({ [row.momentId]: row }));
+    },
+    { key: CREATED_KEY, row: FOREIGN_CREATED },
+  );
+}
+
+/**
+ * Create success must write `moment.created.v1` and must not touch
+ * `moment.participants.v1`. The invite path is `/m/:inviteToken`.
+ */
+async function expectCreatedStored(
+  page: Page,
+  input: {
+    title: string;
+    inviteToken: string;
+    participantsBefore: string | null;
+  },
+) {
+  const stored = await page.evaluate(
+    ({ createdKey, participantsKey }) => ({
+      created: localStorage.getItem(createdKey),
+      participants: localStorage.getItem(participantsKey),
+    }),
+    { createdKey: CREATED_KEY, participantsKey: PARTICIPANTS_KEY },
+  );
+
+  expect(stored.created, `${CREATED_KEY} missing after create`).toBeTruthy();
+  const parsed: unknown = JSON.parse(stored.created!);
+  expect(parsed && typeof parsed === "object" && !Array.isArray(parsed)).toBe(
+    true,
+  );
+  const store = parsed as Record<string, CreatedRow>;
+
+  const match = Object.entries(store).find(
+    ([, row]) => row?.inviteToken === input.inviteToken,
+  );
+  expect(match, "created row for this invite").toBeTruthy();
+  const [key, row] = match!;
+  expect(row.momentId.length).toBeGreaterThan(0);
+  expect(row.momentId).toBe(key);
+  expect(store[row.momentId]).toBe(row);
+  expect(row.inviteToken).toBe(input.inviteToken);
+  expect(row.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/);
+  expect(row.title).toBe(input.title);
+
+  expect(store[FOREIGN_CREATED.momentId]).toEqual(FOREIGN_CREATED);
+
+  expect(stored.participants).toBe(input.participantsBefore);
+  const participants = stored.participants
+    ? (JSON.parse(stored.participants) as Record<string, unknown>)
+    : {};
+  expect(participants[row.momentId]).toBeUndefined();
+  expect(participants[row.inviteToken]).toBeUndefined();
+}
+
 async function expectUnanimousOverlap(page: Page) {
   await expect(
     page.getByText("2 people have submitted. 2 days work for everyone."),
@@ -57,6 +133,11 @@ test("creates a moment, shares the link, and shows unanimous overlap", async ({
   const title = `E2E brunch ${Date.now().toString(36)}`;
 
   await page.goto("/en-us");
+  await seedForeignCreated(page);
+  const participantsBefore = await page.evaluate(
+    (key) => localStorage.getItem(key),
+    PARTICIPANTS_KEY,
+  );
   await page.getByLabel("What are we planning?").fill(title);
   await page.getByLabel("Vote from").fill(START);
   await page.getByLabel("Vote to").fill(END);
@@ -73,6 +154,13 @@ test("creates a moment, shares the link, and shows unanimous overlap", async ({
   expect(["localhost", "127.0.0.1", "::1"]).toContain(invite.hostname);
   expect(invite.pathname).toMatch(/^\/m\/[\w-]+$/);
   expect(invite.origin).toBe(new URL(baseURL!).origin);
+  const inviteToken = invite.pathname.slice("/m/".length);
+  expect(inviteToken.length).toBeGreaterThan(0);
+  await expectCreatedStored(page, {
+    title,
+    inviteToken,
+    participantsBefore,
+  });
 
   const copyButton = page.getByRole("button", { name: "Copied!" });
   await expect(copyButton).toBeVisible();
