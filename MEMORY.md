@@ -42,6 +42,7 @@ One line per entry:
 - 2026-10-02 | The date-type segment looked like a CTA, and gap days looked selected | Selected segment used solid orange; non-candidate cells used #CCCCCC, darker than a candidate day | Selected segment is white with orange text and an orange ring; non-candidate days have no fill and `text-ink-45`, and the vote calendar also strikes them through | AWA-59
 - 2026-10-02 | Dates-mode vote and heatmap subtitles looked like a continuous range | The shared header always formatted `date_start` — `date_end` | When `date_mode` is `dates`, the subtitle is the candidate count plus earliest–latest span (`datesSummary`); range and legacy moments keep the short-date line | AWA-63
 - 2026-10-02 | A dates-mode subtitle wrapped with the en dash at the start of the next line | The span used a breakable space before `–`, inside the column beside the locale control | The subtitle is full width; each endpoint is `whitespace-nowrap`; the space before `–` is U+00A0 and the space after it can break | AWA-63
+- 2026-10-02 | A fast second tap on a create-page day could be swallowed | iOS Safari can treat that tap as double-tap zoom when `touch-action` is `auto` | Day cells and buttons use `touch-action: manipulation`; E2E checks the computed value and rapid-tap parity in both modes. Emulation did not drop taps; a real device still has to confirm | AWA-67
 
 ## Promoted
 

@@ -39,9 +39,10 @@ const pickerClassNames = {
   month_grid: "w-full table-fixed border-collapse",
   weekday:
     "pb-1 text-center text-[0.7rem] font-medium text-ink-60",
-  day: "p-0.5 text-center align-middle",
+  // Day cells and buttons opt out of double-tap zoom so the second tap still toggles.
+  day: "touch-manipulation p-0.5 text-center align-middle",
   day_button:
-    "mx-auto flex size-10 items-center justify-center rounded-lg border-0 p-0 text-sm select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-100",
+    "touch-manipulation mx-auto flex size-10 items-center justify-center rounded-lg border-0 p-0 text-sm select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-100",
   hidden: "invisible",
   footer: "mt-2 text-center text-sm text-ink-60",
 };
