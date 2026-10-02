@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { pickCreateRange } from "./pick-create-range";
 
 const START = "2026-10-01";
 const END = "2026-10-07";
@@ -13,8 +14,7 @@ test("edits a submission and keeps days outside the range disabled", async ({
 
   await page.goto("/en-us");
   await page.getByLabel("What are we planning?").fill(title);
-  await page.getByLabel("Vote from").fill(START);
-  await page.getByLabel("Vote to").fill(END);
+  await pickCreateRange(page, START, END);
   await page.getByRole("button", { name: "Create moment & copy link" }).click();
   await expect(page.getByText("Moment created")).toBeVisible();
   await page.getByRole("link", { name: "Open the moment" }).click();

@@ -3,6 +3,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { DatePickerField } from "@/components/DatePickerField";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { api } from "@/lib/api";
 import { useCreateDraft } from "@/lib/drafts";
@@ -219,34 +220,26 @@ export default function HomePage() {
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="start" className="label">
-              {t("voteFrom")}
-            </label>
-            <input
-              id="start"
-              type="date"
-              value={dateStart}
-              onChange={(e) => setDateStart(e.target.value)}
-              className="field"
-              required
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="end" className="label">
-              {t("voteTo")}
-            </label>
-            <input
-              id="end"
-              type="date"
-              value={dateEnd}
-              min={dateStart}
-              onChange={(e) => setDateEnd(e.target.value)}
-              className="field"
-              required
-            />
-          </div>
+        <div className="flex flex-col gap-1.5">
+          <p className="label">{t("rangeHint")}</p>
+          <DatePickerField
+            mode="range"
+            aria-label={t("rangeHint")}
+            value={{ start: dateStart, end: dateEnd }}
+            onChange={(next) => {
+              setDateStart(next.start);
+              setDateEnd(next.end);
+            }}
+          />
+          <p className="text-sm text-ink">
+            <span className="text-ink-60">{t("voteFrom")}</span>{" "}
+            <span className="font-medium">{dateStart}</span>
+            <span className="mx-1.5 text-ink-45" aria-hidden="true">
+              →
+            </span>
+            <span className="text-ink-60">{t("voteTo")}</span>{" "}
+            <span className="font-medium">{dateEnd}</span>
+          </p>
         </div>
 
         {(formError || createMutation.error) && (

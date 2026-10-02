@@ -15,6 +15,7 @@
     "placeholder": "團隊外出、週日早午餐、桌遊之夜…",
     "voteFrom": "投票起始",
     "voteTo": "投票結束",
+    "rangeHint": "先點起始日，再點結束日。",
     "submit": "建立活動並複製連結",
     "creating": "建立中…",
     "created": "活動已建立",
