@@ -70,7 +70,9 @@ export function DateTypeToggle({
             onKeyDown={(event) => onKeyDown(event, option)}
             className={[
               "min-h-11 rounded-lg px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-              checked ? "bg-primary text-primary-text" : "text-ink-75 hover:bg-surface",
+              checked
+                ? "bg-white text-primary ring-1 ring-primary"
+                : "text-ink-75 hover:bg-surface",
             ].join(" ")}
           >
             {labels[option]}

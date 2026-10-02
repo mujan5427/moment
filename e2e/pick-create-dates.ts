@@ -15,6 +15,9 @@ export async function pickCreateDates(page: Page, dates: readonly string[]) {
 
   await pickCreateRange(page, start, end);
   await page.getByRole("radio", { name: "Specific dates" }).click();
+  await expect(
+    page.getByText("Selected every day in the range. Tap × to remove any."),
+  ).toBeVisible();
 
   const keep = new Set(sorted);
   for (const iso of expandRangeToDates(start, end)) {

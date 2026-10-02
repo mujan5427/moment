@@ -20,7 +20,7 @@ interface HeatmapCalendarProps {
   entries: IntersectionDate[];
   /**
    * Dates mode only. Days inside the span that are absent from this list
-   * render as neutral grey, never as a zero-vote cell. Omit for a range.
+   * have no fill and muted text, never a zero-vote cell. Omit for a range.
    */
   candidateDates?: readonly IsoDate[] | null;
   /** Total submitted participants (may be 0). */
@@ -144,7 +144,7 @@ export function HeatmapCalendar({
               type="button"
               disabled={!clickable}
               onClick={() => clickable && onSelectDate(cell.iso)}
-              className={`relative aspect-square flex items-center justify-center rounded-lg text-sm select-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${stateClass} disabled:cursor-default`}
+              className={`relative aspect-square flex items-center justify-center rounded-lg text-sm select-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${stateClass} ${nonCandidate ? "disabled:cursor-not-allowed" : "disabled:cursor-default"}`}
               aria-label={
                 nonCandidate
                   ? t("notCandidate", { date: cell.iso })
@@ -215,7 +215,7 @@ function Legend({
       </span>
       {showNonCandidate && (
         <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-3 w-3 rounded-sm bg-border" />
+          <span className="inline-block h-3 w-3 rounded-sm bg-transparent ring-1 ring-ink-45" />
           {t("notCandidateLegend")}
         </span>
       )}

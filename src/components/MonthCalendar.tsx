@@ -21,7 +21,8 @@ interface MonthCalendarProps {
   maxDate: IsoDate;
   /**
    * Dates mode only. Days inside the span that are absent from this list
-   * are greyed and not clickable. Omit for a continuous range.
+   * match out-of-range days (no fill, muted, struck through) and are not
+   * clickable. Omit for a continuous range.
    */
   candidateDates?: readonly IsoDate[] | null;
   /** Currently selected dates (ISO). */
@@ -130,7 +131,7 @@ export function MonthCalendar({
             : !inRange
               ? "text-ink-45 line-through"
               : !isCandidate
-                ? "day-non-candidate"
+                ? "day-non-candidate line-through"
                 : isSelected
                   ? "bg-primary text-primary-text font-semibold hover:bg-primary-dark"
                   : "bg-subtle text-ink hover:bg-divider active:bg-border";

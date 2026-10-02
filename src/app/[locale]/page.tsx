@@ -59,6 +59,7 @@ export default function HomePage() {
     dateEnd,
     specificDates,
     showRangeFromDatesHint,
+    showDatesFromRangeHint,
     created,
     copyState,
     setTitle,
@@ -67,6 +68,7 @@ export default function HomePage() {
     setDateEnd,
     setSpecificDates,
     setShowRangeFromDatesHint,
+    setShowDatesFromRangeHint,
     setCreated,
     setCopyState,
     resetCreated,
@@ -133,9 +135,12 @@ export default function HomePage() {
     setTitleError(null);
     setDateError(null);
     if (next === "dates") {
-      setSpecificDates(expandRangeToDates(dateStart, dateEnd));
+      const expanded = expandRangeToDates(dateStart, dateEnd);
+      setSpecificDates(expanded);
       setShowRangeFromDatesHint(false);
+      setShowDatesFromRangeHint(expanded.length > 0);
     } else {
+      setShowDatesFromRangeHint(false);
       const span = datesToRange(specificDates);
       if (span) {
         setDateStart(span.start);
@@ -327,6 +332,7 @@ export default function HomePage() {
               value={specificDates}
               onChange={(next) => {
                 setSpecificDates(next);
+                setShowDatesFromRangeHint(false);
                 setDateError(null);
               }}
             />
@@ -347,6 +353,11 @@ export default function HomePage() {
           {dateMode === "range" && showRangeFromDatesHint && (
             <p role="status" className="text-sm text-ink-60">
               {t("rangeFromDates")}
+            </p>
+          )}
+          {dateMode === "dates" && showDatesFromRangeHint && (
+            <p role="status" className="text-sm text-ink-60">
+              {t("datesFromRange")}
             </p>
           )}
           {dateError && (

@@ -96,9 +96,10 @@
     @apply text-xs font-semibold uppercase tracking-wide text-ink-60;
   }
 
-  /* Dates-mode days that are inside the span but not candidates.
-     Neutral grey, distinct from a zero-vote cell (bg-subtle). */
+  /* Dates-mode days inside the span that are not candidates.
+     Same mute as an out-of-range day: no fill, so they are not a
+     zero-vote cell (bg-subtle / #F5F5F5) and not a selected day. */
   .day-non-candidate {
-    @apply cursor-not-allowed bg-border text-ink-75;
+    @apply cursor-not-allowed bg-transparent text-ink-45 disabled:cursor-not-allowed;
   }
 }

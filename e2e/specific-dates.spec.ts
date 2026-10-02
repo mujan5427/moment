@@ -43,14 +43,27 @@ test("labels the date type toggle in zh-TW and converts between modes", async ({
   await expect(range).toBeChecked();
   await expect(dates).not.toBeChecked();
 
+  await expect(range).toHaveClass(/bg-white/);
+  await expect(range).toHaveClass(/text-primary/);
+  await expect(range).toHaveClass(/ring-primary/);
+  await expect(range).not.toHaveClass(/bg-primary/);
+
   await range.focus();
   await page.keyboard.press("ArrowRight");
   await expect(dates).toBeChecked();
+  await expect(dates).toHaveClass(/bg-white/);
+  await expect(dates).not.toHaveClass(/bg-primary/);
   await expect(page.locator("form")).toContainText(formatDayCount(14, "zh-tw"));
   await expect(page.getByRole("button", { name: /^移除 / }).first()).toBeVisible();
+  await expect(
+    page.getByText("已把區間內每天都選起來，可以按 × 拿掉不要的日子。"),
+  ).toBeVisible();
 
   await page.keyboard.press("ArrowLeft");
   await expect(range).toBeChecked();
+  await expect(
+    page.getByText("已把區間內每天都選起來，可以按 × 拿掉不要的日子。"),
+  ).toHaveCount(0);
   await expect(page.getByText("已改為從最早到最晚的連續區間。")).toBeVisible();
   await expect(page.locator("form")).toContainText("共 14 天");
 });
@@ -99,6 +112,8 @@ test("creates specific dates, votes, and greys non-candidate days", async ({
   await expect(gap).toBeDisabled();
   await expect(gap).toHaveAttribute("data-candidate", "false");
   await expect(gap).toHaveClass(/day-non-candidate/);
+  await expect(gap).toHaveClass(/line-through/);
+  await expect(gap).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
 
   const candidate = await revealDay(page, FIRST);
   await expect(candidate).toBeEnabled();
@@ -128,8 +143,11 @@ test("creates specific dates, votes, and greys non-candidate days", async ({
     await expect(heatGap).toBeDisabled();
     await expect(heatGap).toHaveAttribute("data-candidate", "false");
     await expect(heatGap).toHaveClass(/day-non-candidate/);
+    await expect(heatGap).not.toHaveClass(/line-through/);
     await expect(heatGap).not.toHaveClass(/bg-subtle/);
     await expect(heatGap).not.toHaveClass(/bg-heat/);
+    await expect(heatGap).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(heatGap).toHaveCSS("color", "rgb(140, 140, 140)");
 
     const heatEmpty = await revealDay(bo, OPEN);
     await expect(heatEmpty).toBeDisabled();
