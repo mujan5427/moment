@@ -2,7 +2,14 @@ import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { formatDateRangeSummary, formatLocalDay } from "./dateSummary.ts";
+import {
+  formatDateRangeSummary,
+  formatDayCount,
+  formatLocalDay,
+  formatMonthDay,
+  formatRemoveDateLabel,
+  formatSpecificDatesSummary,
+} from "./dateSummary.ts";
 
 describe("formatLocalDay", () => {
   it("formats English and Traditional Chinese calendar days", () => {
@@ -55,6 +62,31 @@ describe("formatDateRangeSummary", () => {
       formatDateRangeSummary({ start: "2026-11-02", end: "2026-10-30" }, "en-us"),
       "Oct 30 (Fri) – Nov 2 (Mon), 4 days",
     );
+  });
+});
+
+describe("specific date labels", () => {
+  it("formats the day count, chip date, and remove label", () => {
+    assert.equal(formatDayCount(8, "zh-tw"), "共 8 天");
+    assert.equal(formatDayCount(1, "en-us"), "1 day");
+    assert.equal(formatDayCount(0, "en"), "0 days");
+    assert.equal(formatMonthDay("2026-10-09", "zh-TW"), "10/9");
+    assert.equal(formatMonthDay("2026-10-09", "en-us"), "Oct 9");
+    assert.equal(formatRemoveDateLabel("2026-10-09", "zh-tw"), "移除 10/9");
+    assert.equal(formatRemoveDateLabel("2026-10-09", "en-us"), "Remove Oct 9");
+  });
+
+  it("joins sorted specific dates and counts an empty list", () => {
+    assert.equal(
+      formatSpecificDatesSummary(["2026-10-12", "2026-10-05", "2026-10-05"], "zh-tw"),
+      "10/5（一）、10/12（一），共 2 天",
+    );
+    assert.equal(
+      formatSpecificDatesSummary(["2026-10-05"], "en-us"),
+      "Oct 5 (Mon), 1 day",
+    );
+    assert.equal(formatSpecificDatesSummary([], "zh-tw"), "共 0 天");
+    assert.equal(formatSpecificDatesSummary([], "en-us"), "0 days");
   });
 });
 

@@ -2,34 +2,79 @@
 
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { DatePickerField } from "@/components/DatePickerField";
+import { DateTypeToggle, type DateType } from "@/components/DateTypeToggle";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
-import { api } from "@/lib/api";
-import { useCreateDraft } from "@/lib/drafts";
+import { api, type CreateMomentResponse } from "@/lib/api";
+import { useCreateDraft, type CreatedMoment } from "@/lib/drafts";
+import { datesToRange, expandRangeToDates } from "@/lib/dateMode";
+import { formatSpecificDatesSummary } from "@/lib/dateSummary";
 import { addLocalCreated } from "@/lib/localCreated";
 import { useApiErrorMessage } from "@/lib/useApiErrorMessage";
-import { createMomentSchema } from "@/lib/validators/moment";
+import {
+  createMomentSchema,
+  type CreateDatesMomentInput,
+  type CreateMomentInput,
+} from "@/lib/validators/moment";
 import { Link } from "@/i18n/navigation";
+
+type CreateBody = CreateMomentInput | CreateDatesMomentInput;
+
+function isDatesCreate(input: CreateBody): input is CreateDatesMomentInput {
+  return "date_mode" in input && input.date_mode === "dates";
+}
+
+function createdFrom(moment: CreateMomentResponse, variables: CreateBody): CreatedMoment {
+  if (isDatesCreate(variables)) {
+    const dates = [...variables.dates].sort();
+    return {
+      ...moment,
+      title: variables.title,
+      date_mode: "dates",
+      dates,
+      date_start: dates[0] ?? "",
+      date_end: dates[dates.length - 1] ?? "",
+    };
+  }
+  return {
+    ...moment,
+    title: variables.title,
+    date_mode: "range",
+    dates: null,
+    date_start: variables.date_start,
+    date_end: variables.date_end,
+  };
+}
 
 export default function HomePage() {
   const t = useTranslations("create");
   const te = useTranslations("errors");
+  const locale = useLocale();
   const apiError = useApiErrorMessage();
   const {
     title,
+    dateMode,
     dateStart,
     dateEnd,
+    specificDates,
+    showRangeFromDatesHint,
+    showDatesFromRangeHint,
     created,
     copyState,
     setTitle,
+    setDateMode,
     setDateStart,
     setDateEnd,
+    setSpecificDates,
+    setShowRangeFromDatesHint,
+    setShowDatesFromRangeHint,
     setCreated,
     setCopyState,
     resetCreated,
   } = useCreateDraft();
-  const [formError, setFormError] = useState<string | null>(null);
+  const [titleError, setTitleError] = useState<string | null>(null);
+  const [dateError, setDateError] = useState<string | null>(null);
   const [toastVisible, setToastVisible] = useState(false);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -53,8 +98,8 @@ export default function HomePage() {
   }
 
   const createMutation = useMutation({
-    mutationFn: (input: Parameters<typeof api.createMoment>[0]) =>
-      api.createMoment(input),
+    mutationFn: (input: CreateBody) =>
+      isDatesCreate(input) ? api.createDatesMoment(input) : api.createMoment(input),
     onSuccess: async (moment, variables) => {
       addLocalCreated({
         momentId: moment.id,
@@ -62,12 +107,7 @@ export default function HomePage() {
         title: variables.title,
         createdAt: new Date().toISOString(),
       });
-      setCreated({
-        ...moment,
-        title: variables.title,
-        date_start: variables.date_start,
-        date_end: variables.date_end,
-      });
+      setCreated(createdFrom(moment, variables));
       try {
         if (navigator.clipboard?.writeText) {
           await navigator.clipboard.writeText(moment.invite_url);
@@ -90,28 +130,69 @@ export default function HomePage() {
     }
   }
 
+  function selectDateMode(next: DateType) {
+    if (next === dateMode) return;
+    setTitleError(null);
+    setDateError(null);
+    if (next === "dates") {
+      const expanded = expandRangeToDates(dateStart, dateEnd);
+      setSpecificDates(expanded);
+      setShowRangeFromDatesHint(false);
+      setShowDatesFromRangeHint(expanded.length > 0);
+    } else {
+      setShowDatesFromRangeHint(false);
+      const span = datesToRange(specificDates);
+      if (span) {
+        setDateStart(span.start);
+        setDateEnd(span.end);
+        setShowRangeFromDatesHint(true);
+      } else {
+        setShowRangeFromDatesHint(false);
+      }
+    }
+    setDateMode(next);
+  }
+
   function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setFormError(null);
-    const parsed = createMomentSchema.safeParse({
-      title,
-      date_start: dateStart,
-      date_end: dateEnd,
-    });
+    setTitleError(null);
+    setDateError(null);
+    const parsed = createMomentSchema.safeParse(
+      dateMode === "dates"
+        ? { title, date_mode: "dates", dates: specificDates }
+        : { title, date_start: dateStart, date_end: dateEnd },
+    );
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
-      if (issue?.path[0] === "title") {
-        setFormError(te("titleRequired"));
+      const field = issue?.path[0];
+      if (field === "title") {
+        setTitleError(te("titleRequired"));
         return;
       }
-      if (issue?.path[0] === "date_end" || issue?.path[0] === "date_start") {
-        setFormError(te("dateRange"));
+      if (field === "dates") {
+        setDateError(te("datesRequired"));
         return;
       }
-      setFormError(te("invalidInput"));
+      if (field === "date_end" || field === "date_start") {
+        setDateError(te("dateRange"));
+        return;
+      }
+      setDateError(te("invalidInput"));
       return;
     }
-    createMutation.mutate(parsed.data);
+    if (parsed.data.date_mode === "dates") {
+      createMutation.mutate({
+        title: parsed.data.title,
+        date_mode: "dates",
+        dates: parsed.data.dates,
+      });
+      return;
+    }
+    createMutation.mutate({
+      title: parsed.data.title,
+      date_start: parsed.data.date_start,
+      date_end: parsed.data.date_end,
+    });
   }
 
   if (created) {
@@ -140,7 +221,9 @@ export default function HomePage() {
               {created.title}
             </h1>
             <p className="mt-1 text-sm text-ink-60">
-              {created.date_start} → {created.date_end}
+              {created.date_mode === "dates" && created.dates
+                ? formatSpecificDatesSummary(created.dates, locale)
+                : `${created.date_start} → ${created.date_end}`}
             </p>
           </div>
           <LanguageSwitcher />
@@ -212,31 +295,80 @@ export default function HomePage() {
             id="title"
             type="text"
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={(e) => {
+              setTitle(e.target.value);
+              setTitleError(null);
+            }}
             placeholder={t("placeholder")}
             className="field"
             maxLength={200}
             required
+            aria-invalid={titleError ? true : undefined}
           />
+          {titleError && (
+            <p role="alert" className="text-sm text-error">
+              {titleError}
+            </p>
+          )}
         </div>
+
+        <DateTypeToggle
+          value={dateMode}
+          onChange={selectDateMode}
+          label={t("dateType")}
+          rangeLabel={t("dateRange")}
+          datesLabel={t("specificDates")}
+        />
 
         <div className="flex flex-col gap-1.5">
-          <p className="label">{t("rangeHint")}</p>
-          <DatePickerField
-            mode="range"
-            aria-label={t("rangeHint")}
-            value={{ start: dateStart, end: dateEnd }}
-            onChange={(next) => {
-              setDateStart(next.start);
-              setDateEnd(next.end);
-            }}
-          />
+          <p className="label">
+            {dateMode === "dates" ? t("datesHint") : t("rangeHint")}
+          </p>
+          {dateMode === "dates" ? (
+            <DatePickerField
+              key="dates"
+              mode="multiple"
+              aria-label={t("datesHint")}
+              value={specificDates}
+              onChange={(next) => {
+                setSpecificDates(next);
+                setShowDatesFromRangeHint(false);
+                setDateError(null);
+              }}
+            />
+          ) : (
+            <DatePickerField
+              key="range"
+              mode="range"
+              aria-label={t("rangeHint")}
+              value={{ start: dateStart, end: dateEnd }}
+              onChange={(next) => {
+                setDateStart(next.start);
+                setDateEnd(next.end);
+                setShowRangeFromDatesHint(false);
+                setDateError(null);
+              }}
+            />
+          )}
+          {dateMode === "range" && showRangeFromDatesHint && (
+            <p role="status" className="text-sm text-ink-60">
+              {t("rangeFromDates")}
+            </p>
+          )}
+          {dateMode === "dates" && showDatesFromRangeHint && (
+            <p role="status" className="text-sm text-ink-60">
+              {t("datesFromRange")}
+            </p>
+          )}
+          {dateError && (
+            <p role="alert" className="text-sm text-error">
+              {dateError}
+            </p>
+          )}
         </div>
 
-        {(formError || createMutation.error) && (
-          <div className="alert-error">
-            {formError ?? apiError(createMutation.error)}
-          </div>
+        {createMutation.error && (
+          <div className="alert-error">{apiError(createMutation.error)}</div>
         )}
 
         <button

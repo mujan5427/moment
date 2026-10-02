@@ -18,6 +18,11 @@ interface HeatmapCalendarProps {
   minDate: IsoDate;
   maxDate: IsoDate;
   entries: IntersectionDate[];
+  /**
+   * Dates mode only. Days inside the span that are absent from this list
+   * have no fill and muted text, never a zero-vote cell. Omit for a range.
+   */
+  candidateDates?: readonly IsoDate[] | null;
   /** Total submitted participants (may be 0). */
   total: number;
   /** Called when a day cell with any data is tapped. */
@@ -34,6 +39,7 @@ export function HeatmapCalendar({
   minDate,
   maxDate,
   entries,
+  candidateDates,
   total,
   onSelectDate,
 }: HeatmapCalendarProps) {
@@ -46,6 +52,11 @@ export function HeatmapCalendar({
     for (const e of entries) m.set(e.date, e);
     return m;
   }, [entries]);
+
+  const candidates = useMemo(
+    () => (candidateDates ? new Set(candidateDates) : null),
+    [candidateDates],
+  );
 
   const [{ year, month1 }, setMonth] = useState(() => monthOf(minDate));
   const cells = useMemo(() => monthGrid(year, month1, 0), [year, month1]);
@@ -97,15 +108,19 @@ export function HeatmapCalendar({
       <div className="grid grid-cols-7 gap-1">
         {cells.map((cell) => {
           const inRange = isBetweenIso(cell.iso, minDate, maxDate);
-          const entry = byDate.get(cell.iso);
+          const isCandidate = !candidates || candidates.has(cell.iso);
+          const entry = isCandidate ? byDate.get(cell.iso) : undefined;
           const hasData = Boolean(entry && entry.count > 0);
-          const clickable = cell.inMonth && inRange && hasData;
+          const clickable = cell.inMonth && inRange && isCandidate && hasData;
+          const nonCandidate = cell.inMonth && inRange && !isCandidate;
 
           let stateClass: string;
           if (!cell.inMonth) {
             stateClass = "text-ink-45";
           } else if (!inRange) {
             stateClass = "text-ink-45";
+          } else if (!isCandidate) {
+            stateClass = "day-non-candidate";
           } else if (entry?.isUnanimous) {
             // Black label on #FF850E — white is reserved for picking / CTAs.
             stateClass =
@@ -129,15 +144,20 @@ export function HeatmapCalendar({
               type="button"
               disabled={!clickable}
               onClick={() => clickable && onSelectDate(cell.iso)}
-              className={`relative aspect-square flex items-center justify-center rounded-lg text-sm select-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${stateClass} disabled:cursor-default`}
+              className={`relative aspect-square flex items-center justify-center rounded-lg text-sm select-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${stateClass} ${nonCandidate ? "disabled:cursor-not-allowed" : "disabled:cursor-default"}`}
               aria-label={
-                entry
-                  ? t("dayAria", {
-                      date: cell.iso,
-                      count: entry.count,
-                      total: entry.total,
-                    })
-                  : cell.iso
+                nonCandidate
+                  ? t("notCandidate", { date: cell.iso })
+                  : entry
+                    ? t("dayAria", {
+                        date: cell.iso,
+                        count: entry.count,
+                        total: entry.total,
+                      })
+                    : cell.iso
+              }
+              data-candidate={
+                cell.inMonth && inRange ? (isCandidate ? "true" : "false") : undefined
               }
             >
               {cell.day}
@@ -162,12 +182,18 @@ export function HeatmapCalendar({
         })}
       </div>
 
-      <Legend total={total} />
+      <Legend total={total} showNonCandidate={Boolean(candidates)} />
     </div>
   );
 }
 
-function Legend({ total }: { total: number }) {
+function Legend({
+  total,
+  showNonCandidate,
+}: {
+  total: number;
+  showNonCandidate: boolean;
+}) {
   const t = useTranslations("heatmap");
   return (
     <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-ink-60">
@@ -187,6 +213,12 @@ function Legend({ total }: { total: number }) {
         <span className="inline-block h-3 w-3 rounded-sm bg-subtle ring-1 ring-border" />
         {t("nobody")}
       </span>
+      {showNonCandidate && (
+        <span className="inline-flex items-center gap-1.5">
+          <span className="inline-block h-3 w-3 rounded-sm bg-transparent ring-1 ring-ink-45" />
+          {t("notCandidateLegend")}
+        </span>
+      )}
     </div>
   );
 }
