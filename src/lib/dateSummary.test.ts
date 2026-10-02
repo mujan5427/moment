@@ -9,12 +9,13 @@ import {
   CANDIDATE_RANGE_SEPARATOR,
   candidateDateSpanParts,
   formatCandidateDateSpan,
+  formatCreateDatesSummary,
   formatDateRangeSummary,
   formatDayCount,
   formatLocalDay,
   formatMonthDay,
-  formatRemoveDateLabel,
   formatSpecificDatesSummary,
+  type CreateDatesSummary,
 } from "./dateSummary.ts";
 
 type AppLocale = "en-us" | "zh-tw";
@@ -96,14 +97,12 @@ describe("formatDateRangeSummary", () => {
 });
 
 describe("specific date labels", () => {
-  it("formats the day count, chip date, and remove label", () => {
+  it("formats the day count and a month-day label", () => {
     assert.equal(formatDayCount(8, "zh-tw"), "共 8 天");
     assert.equal(formatDayCount(1, "en-us"), "1 day");
     assert.equal(formatDayCount(0, "en"), "0 days");
     assert.equal(formatMonthDay("2026-10-09", "zh-TW"), "10/9");
     assert.equal(formatMonthDay("2026-10-09", "en-us"), "Oct 9");
-    assert.equal(formatRemoveDateLabel("2026-10-09", "zh-tw"), "移除 10/9");
-    assert.equal(formatRemoveDateLabel("2026-10-09", "en-us"), "Remove Oct 9");
   });
 
   it("joins sorted specific dates and counts an empty list", () => {
@@ -278,12 +277,160 @@ describe("dates-mode subtitle", () => {
   });
 });
 
+function summaryLines(summary: CreateDatesSummary): string[] {
+  if (summary.kind === "many") return [summary.count, summary.span, summary.note];
+  return [summary.text];
+}
+
+describe("create-page specific dates summary", () => {
+  const sixDays = [
+    "2026-10-12",
+    "2026-10-05",
+    "2026-10-08",
+    "2026-10-06",
+    "2026-10-11",
+    "2026-10-09",
+  ];
+  const consecutive = ["2026-10-06", "2026-10-05"];
+  const note = {
+    "zh-tw": "只有日曆上標橘色的日子會開放投票，中間沒選的日子不算。",
+    "en-us": "Only the days highlighted in orange are open for voting. Days in between aren't included.",
+  };
+
+  it("formats zero, one, and many days in Traditional Chinese", () => {
+    assert.deepEqual(formatCreateDatesSummary([], "zh-tw", TODAY_2026), {
+      kind: "empty",
+      text: "還沒選日期，點日曆上的日子加入。",
+    });
+    assert.deepEqual(formatCreateDatesSummary(["2026-10-05"], "zh-TW", TODAY_2026), {
+      kind: "single",
+      text: "已選 1 天：10/5（一）",
+    });
+    assert.deepEqual(formatCreateDatesSummary(sixDays, "zh-tw", TODAY_2026), {
+      kind: "many",
+      count: "已選 6 天",
+      span: "最早 10/5（一）\u30FB最晚 10/12（一）",
+      note: note["zh-tw"],
+    });
+  });
+
+  it("formats zero, one, and many days in English", () => {
+    assert.deepEqual(formatCreateDatesSummary([], "en-us", TODAY_2026), {
+      kind: "empty",
+      text: "No days yet. Tap days on the calendar to add them.",
+    });
+    assert.deepEqual(formatCreateDatesSummary(["2026-10-05"], "en", TODAY_2026), {
+      kind: "single",
+      text: "1 day selected: Mon, Oct 5",
+    });
+    assert.deepEqual(formatCreateDatesSummary(sixDays, "en-us", TODAY_2026), {
+      kind: "many",
+      count: "6 days selected",
+      span: "Earliest Mon, Oct 5 \u00B7 Latest Mon, Oct 12",
+      note: note["en-us"],
+    });
+  });
+
+  it("keeps the gap note when the selected days are consecutive", () => {
+    for (const locale of ["zh-tw", "en-us"] as const) {
+      const summary = formatCreateDatesSummary(consecutive, locale, TODAY_2026);
+      assert.equal(summary.kind, "many");
+      if (summary.kind !== "many") continue;
+      assert.equal(summary.note, note[locale]);
+      assert.equal(summaryLines(summary).length, 3);
+    }
+    assert.deepEqual(formatCreateDatesSummary(consecutive, "zh-tw", TODAY_2026), {
+      kind: "many",
+      count: "已選 2 天",
+      span: "最早 10/5（一）\u30FB最晚 10/6（二）",
+      note: note["zh-tw"],
+    });
+    assert.deepEqual(formatCreateDatesSummary(consecutive, "en-us", TODAY_2026), {
+      kind: "many",
+      count: "2 days selected",
+      span: "Earliest Mon, Oct 5 \u00B7 Latest Tue, Oct 6",
+      note: note["en-us"],
+    });
+  });
+
+  it("shows the year on both ends when any day is outside today's year", () => {
+    const acrossYears = ["2027-01-05", "2026-12-28"];
+    const nextYear = ["2027-01-12", "2027-01-05"];
+    assert.deepEqual(formatCreateDatesSummary(acrossYears, "zh-tw", TODAY_2026), {
+      kind: "many",
+      count: "已選 2 天",
+      span: "最早 2026/12/28（一）\u30FB最晚 2027/1/5（二）",
+      note: note["zh-tw"],
+    });
+    assert.deepEqual(formatCreateDatesSummary(acrossYears, "en-us", TODAY_2026), {
+      kind: "many",
+      count: "2 days selected",
+      span: "Earliest Mon, Dec 28, 2026 \u00B7 Latest Tue, Jan 5, 2027",
+      note: note["en-us"],
+    });
+    assert.deepEqual(formatCreateDatesSummary(["2027-01-05"], "zh-tw", TODAY_2026), {
+      kind: "single",
+      text: "已選 1 天：2027/1/5（二）",
+    });
+    assert.deepEqual(formatCreateDatesSummary(["2027-01-05"], "en-us", TODAY_2026), {
+      kind: "single",
+      text: "1 day selected: Tue, Jan 5, 2027",
+    });
+    const zhNextYear = formatCreateDatesSummary(nextYear, "zh-TW", TODAY_2027);
+    const enNextYear = formatCreateDatesSummary(nextYear, "en", TODAY_2027);
+    assert.equal(zhNextYear.kind, "many");
+    assert.equal(enNextYear.kind, "many");
+    if (zhNextYear.kind !== "many" || enNextYear.kind !== "many") return;
+    assert.equal(zhNextYear.span, "最早 1/5（二）\u30FB最晚 1/12（二）");
+    assert.equal(enNextYear.span, "Earliest Tue, Jan 5 \u00B7 Latest Tue, Jan 12");
+  });
+
+  it("uses a middle dot and never an en dash", () => {
+    const samples = [
+      formatCreateDatesSummary([], "zh-tw", TODAY_2026),
+      formatCreateDatesSummary(["2026-10-05"], "en-us", TODAY_2026),
+      formatCreateDatesSummary(sixDays, "zh-tw", TODAY_2026),
+      formatCreateDatesSummary(sixDays, "en-us", TODAY_2026),
+      formatCreateDatesSummary(consecutive, "en-us", TODAY_2026),
+      formatCreateDatesSummary(["2026-12-28", "2027-01-05"], "zh-tw", TODAY_2026),
+    ];
+    for (const summary of samples) {
+      for (const line of summaryLines(summary)) {
+        assert.equal(line.includes("\u2013"), false);
+        assert.equal(line.includes("–"), false);
+      }
+    }
+    const zh = formatCreateDatesSummary(sixDays, "zh-tw", TODAY_2026);
+    const en = formatCreateDatesSummary(sixDays, "en-us", TODAY_2026);
+    assert.equal(zh.kind, "many");
+    assert.equal(en.kind, "many");
+    if (zh.kind !== "many" || en.kind !== "many") return;
+    assert.equal(zh.span.charCodeAt(zh.span.indexOf("最晚") - 1), 0x30fb);
+    assert.notEqual(zh.span.charCodeAt(zh.span.indexOf("最晚") - 2), 0x0020);
+    const dot = en.span.indexOf("\u00B7");
+    assert.ok(dot > 0);
+    assert.equal(en.span.charCodeAt(dot - 1), 0x0020);
+    assert.equal(en.span.charCodeAt(dot), 0x00b7);
+    assert.equal(en.span.charCodeAt(dot + 1), 0x0020);
+  });
+
+  it("ignores duplicate days", () => {
+    assert.deepEqual(
+      formatCreateDatesSummary(["2026-10-05", "2026-10-05"], "en-us", TODAY_2026),
+      {
+        kind: "single",
+        text: "1 day selected: Mon, Oct 5",
+      },
+    );
+  });
+});
+
 describe("formatDateRangeSummary time zones", () => {
   it("keeps the local calendar day in Asia/Taipei", () => {
     const moduleUrl = new URL("./dateSummary.ts", import.meta.url).href;
     const script = `
       import { fromLocalYmd } from ${JSON.stringify(new URL("./localYmd.ts", import.meta.url).href)};
-      import { formatDateRangeSummary, formatLocalDay } from ${JSON.stringify(moduleUrl)};
+      import { formatCreateDatesSummary, formatDateRangeSummary, formatLocalDay } from ${JSON.stringify(moduleUrl)};
       const midnight = fromLocalYmd("2026-10-05");
       const utcDay = midnight.toISOString().slice(0, 10);
       if (utcDay !== "2026-10-04") {
@@ -301,6 +448,15 @@ describe("formatDateRangeSummary time zones", () => {
       );
       if (summary !== "10/5（一）– 10/12（一），共 8 天") {
         console.error("summary shifted: " + summary);
+        process.exit(1);
+      }
+      const datesSummary = formatCreateDatesSummary(
+        ["2026-10-12", "2026-10-05"],
+        "zh-tw",
+        new Date(2026, 9, 2),
+      );
+      if (datesSummary.kind !== "many" || datesSummary.span !== "最早 10/5（一）\\u30FB最晚 10/12（一）") {
+        console.error("dates summary shifted: " + JSON.stringify(datesSummary));
         process.exit(1);
       }
     `;

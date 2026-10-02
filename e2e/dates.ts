@@ -20,6 +20,12 @@ function addDays(iso: string, days: number): string {
 
 export const TODAY = utcYmd(new Date());
 
+/** Local calendar date matching the pinned browser clock. */
+export function pinnedTodayDate(): Date {
+  const [year, month, day] = TODAY.split("-").map(Number);
+  return new Date(year!, month! - 1, day);
+}
+
 /** First selectable day (today). Earlier days are disabled on the create calendar. */
 export const START = TODAY;
 export const END = addDays(TODAY, 6);
