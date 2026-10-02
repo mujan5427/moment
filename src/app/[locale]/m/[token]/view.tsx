@@ -10,7 +10,7 @@ import { MonthCalendar } from "@/components/MonthCalendar";
 import { UnanimousChips } from "@/components/UnanimousChips";
 import { api, qk } from "@/lib/api";
 import { formatShortDate, monthOf } from "@/lib/calendar";
-import { formatCandidateDateSpan } from "@/lib/dateSummary";
+import { candidateDateSpanParts } from "@/lib/dateSummary";
 import { useCreateDraft, useVoteDrafts } from "@/lib/drafts";
 import {
   getLocalParticipant,
@@ -161,41 +161,36 @@ export function MomentView({ token }: MomentViewProps) {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 px-5 py-8 sm:py-12">
-      <header className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="eyebrow">{t("eyebrow")}</div>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">
-            {moment.title}
-          </h1>
-          <p className="mt-1 text-sm text-ink-60">
-            {moment.date_mode === "dates"
-              ? t("datesSummary", {
-                  count: candidateDates?.length ?? 0,
-                  span: formatCandidateDateSpan(
-                    candidateDates ?? [],
-                    locale,
-                    new Date(),
-                  ),
-                })
-              : (
-                <>
-                  {formatShortDate(moment.date_start, locale)} —{" "}
-                  {formatShortDate(moment.date_end, locale)}
-                </>
-              )}
-          </p>
+      <header className="flex flex-col">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="eyebrow">{t("eyebrow")}</div>
+            <h1 className="text-2xl font-semibold tracking-tight text-ink">
+              {moment.title}
+            </h1>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <Link
+              href="/"
+              onClick={() => resetCreate()}
+              className="text-xs text-ink-60 hover:text-ink-75"
+              aria-label={t("newMoment")}
+            >
+              {t("newMoment")}
+            </Link>
+            <LanguageSwitcher />
+          </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <Link
-            href="/"
-            onClick={() => resetCreate()}
-            className="text-xs text-ink-60 hover:text-ink-75"
-            aria-label={t("newMoment")}
-          >
-            {t("newMoment")}
-          </Link>
-          <LanguageSwitcher />
-        </div>
+        <p className="mt-1 w-full text-sm text-ink-60">
+          {moment.date_mode === "dates" ? (
+            <DatesModeSummary dates={candidateDates ?? []} locale={locale} />
+          ) : (
+            <>
+              {formatShortDate(moment.date_start, locale)} —{" "}
+              {formatShortDate(moment.date_end, locale)}
+            </>
+          )}
+        </p>
       </header>
 
       {mode === "submit" && (
@@ -318,6 +313,33 @@ export function MomentView({ token }: MomentViewProps) {
         }}
       />
     </main>
+  );
+}
+
+function DatesModeSummary({
+  dates,
+  locale,
+}: {
+  dates: readonly string[];
+  locale: string;
+}) {
+  const t = useTranslations("moment");
+  const parts = candidateDateSpanParts(dates, locale, new Date());
+  const endpoints =
+    parts.end === undefined ? (
+      <span className={parts.endpointClassName}>{parts.start}</span>
+    ) : (
+      <>
+        <span className={parts.endpointClassName}>{parts.start}</span>
+        {parts.separator}
+        <span className={parts.endpointClassName}>{parts.end}</span>
+      </>
+    );
+  return (
+    <>
+      {t("datesSummary", { count: dates.length, span: "" })}
+      {endpoints}
+    </>
   );
 }
 

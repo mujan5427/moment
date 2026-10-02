@@ -41,6 +41,7 @@ One line per entry:
 - 2026-10-02 | Production 500 on invite after #23 merged | Auto-deploy on merge to master while the production migration is applied by hand | Do not merge a `prisma/**` change, or a pull request that would put such an unreleased change live, until the production database has had that migration applied by hand (until AWA-62 restores `migrate deploy`); do not merge a HOLD comment, or a pause from PM or Justin that has not been explicitly released | AWA-58, AWA-60, #23, AWA-62
 - 2026-10-02 | The date-type segment looked like a CTA, and gap days looked selected | Selected segment used solid orange; non-candidate cells used #CCCCCC, darker than a candidate day | Selected segment is white with orange text and an orange ring; non-candidate days have no fill and `text-ink-45`, and the vote calendar also strikes them through | AWA-59
 - 2026-10-02 | Dates-mode vote and heatmap subtitles looked like a continuous range | The shared header always formatted `date_start` — `date_end` | When `date_mode` is `dates`, the subtitle is the candidate count plus earliest–latest span (`datesSummary`); range and legacy moments keep the short-date line | AWA-63
+- 2026-10-02 | A dates-mode subtitle wrapped with the en dash at the start of the next line | The span used a breakable space before `–`, inside the column beside the locale control | The subtitle is full width; each endpoint is `whitespace-nowrap`; the space before `–` is U+00A0 and the space after it can break | AWA-63
 
 ## Promoted
 

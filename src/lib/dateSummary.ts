@@ -70,7 +70,21 @@ export function formatDateRangeSummary(
   return `${startLabel}${separator}${formatLocalDay(end, locale)}${count}`;
 }
 
-const CANDIDATE_RANGE_DASH = " – ";
+/**
+ * Space before the en dash is U+00A0 so the dash cannot start a line.
+ * The space after it stays breakable.
+ */
+export const CANDIDATE_RANGE_SEPARATOR = "\u00A0– ";
+
+/** Keeps one date endpoint on a single line in the dates-mode subtitle. */
+export const CANDIDATE_ENDPOINT_CLASS = "whitespace-nowrap";
+
+export interface CandidateDateSpanParts {
+  start: string;
+  end?: string;
+  separator: typeof CANDIDATE_RANGE_SEPARATOR;
+  endpointClassName: typeof CANDIDATE_ENDPOINT_CLASS;
+}
 
 function uniqueSorted(dates: readonly string[]): string[] {
   return [...new Set(dates)].sort();
@@ -106,26 +120,45 @@ function formatCandidateEndpoint(
  * Earliest-to-latest span for a dates-mode subtitle (`{span}` in `datesSummary`).
  * A single day includes its weekday. Years are omitted when every day is in
  * `today`'s local calendar year; otherwise both ends include the year.
+ * A range joins the ends with {@link CANDIDATE_RANGE_SEPARATOR}.
  */
-export function formatCandidateDateSpan(
+export function candidateDateSpanParts(
   dates: readonly string[],
   locale: string,
   today: Date,
-): string {
+): CandidateDateSpanParts {
   const sorted = uniqueSorted(dates);
-  if (sorted.length === 0) return "";
   const todayYear = today.getFullYear();
   const withYear = sorted.some((iso) => Number(iso.slice(0, 4)) !== todayYear);
-  const single = sorted.length === 1;
-  const start = formatCandidateEndpoint(sorted[0]!, locale, withYear, single);
-  if (single) return start;
-  const end = formatCandidateEndpoint(
+  const single = sorted.length <= 1;
+  const start = sorted[0]
+    ? formatCandidateEndpoint(sorted[0], locale, withYear, single)
+    : "";
+  const parts: CandidateDateSpanParts = {
+    start,
+    separator: CANDIDATE_RANGE_SEPARATOR,
+    endpointClassName: CANDIDATE_ENDPOINT_CLASS,
+  };
+  if (sorted.length < 2) return parts;
+  parts.end = formatCandidateEndpoint(
     sorted[sorted.length - 1]!,
     locale,
     withYear,
     false,
   );
-  return `${start}${CANDIDATE_RANGE_DASH}${end}`;
+  return parts;
+}
+
+/** Same text as {@link candidateDateSpanParts}, joined for message interpolation. */
+export function formatCandidateDateSpan(
+  dates: readonly string[],
+  locale: string,
+  today: Date,
+): string {
+  const parts = candidateDateSpanParts(dates, locale, today);
+  if (!parts.start) return "";
+  if (!parts.end) return parts.start;
+  return `${parts.start}${parts.separator}${parts.end}`;
 }
 
 /**
