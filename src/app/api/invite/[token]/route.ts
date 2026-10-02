@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
-import { formatIsoDate } from "@/lib/dates";
+import { candidateDatesForResponse, formatIsoDate } from "@/lib/dates";
 import { notFound } from "@/lib/http";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,14 @@ export async function GET(_request: Request, ctx: RouteContext) {
 
   const moment = await prisma.moment.findUnique({
     where: { inviteToken: token },
-    select: { id: true, title: true, dateStart: true, dateEnd: true },
+    select: {
+      id: true,
+      title: true,
+      dateMode: true,
+      dateStart: true,
+      dateEnd: true,
+      candidateDates: { select: { date: true }, orderBy: { date: "asc" } },
+    },
   });
 
   if (!moment) {
@@ -26,7 +33,12 @@ export async function GET(_request: Request, ctx: RouteContext) {
   return NextResponse.json({
     id: moment.id,
     title: moment.title,
+    date_mode: moment.dateMode,
     date_start: formatIsoDate(moment.dateStart),
     date_end: formatIsoDate(moment.dateEnd),
+    dates: candidateDatesForResponse(
+      moment.dateMode,
+      moment.candidateDates.map((row) => formatIsoDate(row.date)),
+    ),
   });
 }

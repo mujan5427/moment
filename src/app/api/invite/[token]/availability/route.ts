@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
-import { parseIsoDate, isDateInRange } from "@/lib/dates";
+import { availabilityRejectionMessage, formatIsoDate, parseIsoDate } from "@/lib/dates";
 import { submitAvailabilitySchema } from "@/lib/validators/moment";
 import {
   badRequest,
@@ -43,20 +43,31 @@ export async function PUT(request: Request, ctx: RouteContext) {
 
   const moment = await prisma.moment.findUnique({
     where: { inviteToken: token },
-    select: { id: true, dateStart: true, dateEnd: true },
+    select: {
+      id: true,
+      dateMode: true,
+      dateStart: true,
+      dateEnd: true,
+      candidateDates: { select: { date: true } },
+    },
   });
 
   if (!moment) {
     return notFound("moment_not_found");
   }
 
-  const parsedDates = dates.map(parseIsoDate);
-
-  for (const date of parsedDates) {
-    if (!isDateInRange(date, moment.dateStart, moment.dateEnd)) {
-      return badRequest("one or more dates fall outside the moment date range");
-    }
+  const rejection = availabilityRejectionMessage({
+    dateMode: moment.dateMode,
+    submitted: dates,
+    dateStart: moment.dateStart,
+    dateEnd: moment.dateEnd,
+    candidateDates: moment.candidateDates.map((row) => formatIsoDate(row.date)),
+  });
+  if (rejection) {
+    return badRequest(rejection);
   }
+
+  const parsedDates = dates.map(parseIsoDate);
 
   const uniqueDates = Array.from(
     new Map(parsedDates.map((d) => [d.getTime(), d])).values(),

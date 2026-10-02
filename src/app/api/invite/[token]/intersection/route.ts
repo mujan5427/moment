@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
-import { eachDateInclusive, formatIsoDate } from "@/lib/dates";
+import { calendarDatesForMoment, formatIsoDate } from "@/lib/dates";
 import { notFound } from "@/lib/http";
 import { computeIntersection } from "@/lib/intersection";
 
@@ -19,8 +19,10 @@ export async function GET(_request: Request, ctx: RouteContext) {
     where: { inviteToken: token },
     select: {
       id: true,
+      dateMode: true,
       dateStart: true,
       dateEnd: true,
+      candidateDates: { select: { date: true }, orderBy: { date: "asc" } },
       participants: {
         where: { status: "SUBMITTED" },
         select: {
@@ -35,9 +37,12 @@ export async function GET(_request: Request, ctx: RouteContext) {
     return notFound("moment_not_found");
   }
 
-  const allDates = eachDateInclusive(moment.dateStart, moment.dateEnd).map(
-    formatIsoDate,
-  );
+  const allDates = calendarDatesForMoment({
+    dateMode: moment.dateMode,
+    dateStart: moment.dateStart,
+    dateEnd: moment.dateEnd,
+    candidateDates: moment.candidateDates.map((row) => formatIsoDate(row.date)),
+  });
 
   const submissions = moment.participants.map((p) => ({
     displayName: p.displayName,

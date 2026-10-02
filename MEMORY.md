@@ -34,6 +34,7 @@ One line per entry:
 - 2026-09-24 | Commit subjects or trailers attributed the change or broke the message rules | Message rules live in AGENTS.md and hooks can re-add a trailer | English Conventional Commits; no AI, Cursor, or agent attribution; no Co-authored-by | AGENTS.md
 - 2026-09-24 | Moments this browser created had no local record for a later claim | Guest create success only lived in React state | After a successful create, store `{ momentId, inviteToken, title?, createdAt }` under `moment.created.v1`, deduped by momentId, separate from participants; the list is a same-device bridge, not ownership | AWA-55
 - 2026-09-25 | Create could skip writing `moment.created.v1` and unit tests still passed | `localCreated` tests never execute the home-page onSuccess wire | Happy-path E2E reads `moment.created.v1` after create and checks `moment.participants.v1` did not gain that moment | AWA-56
+- 2026-10-02 | A dates-mode gap day would show up as a zero-vote heatmap cell | Intersection walked `[date_start, date_end]` for every moment | `date_mode` `dates` stores candidate rows and scores only those dates; a non-candidate vote is `400` `invalid_request`; range stays the inclusive span and GET `dates` is `null` | AWA-58
 
 ## Promoted
 

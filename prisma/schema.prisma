@@ -24,17 +24,40 @@ enum ParticipantStatus {
   SUBMITTED
 }
 
+// `range` is the original inclusive [dateStart, dateEnd] poll.
+// `dates` is an explicit candidate list (MomentCandidateDate).
+// Existing rows default to `range` and have no candidate rows.
+enum DateMode {
+  range
+  dates
+}
+
 model Moment {
   id           String        @id @default(cuid())
   title        String
   dateStart    DateTime      @db.Date
   dateEnd      DateTime      @db.Date
+  dateMode     DateMode      @default(range)
   inviteToken  String        @unique
   createdAt    DateTime      @default(now())
 
-  participants Participant[]
+  participants   Participant[]
+  candidateDates MomentCandidateDate[]
 
   @@index([inviteToken])
+}
+
+// Candidate days for `dateMode = dates`. Range moments store none:
+// their votable days are the inclusive span, not one row per day.
+model MomentCandidateDate {
+  id       String   @id @default(cuid())
+  momentId String
+  date     DateTime @db.Date
+
+  moment Moment @relation(fields: [momentId], references: [id], onDelete: Cascade)
+
+  @@unique([momentId, date])
+  @@index([momentId])
 }
 
 model Participant {
