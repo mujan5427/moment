@@ -3,7 +3,7 @@
 // Endpoint contract (snake_case JSON on the wire, YYYY-MM-DD calendar days):
 //
 //   POST  /api/moments                          -> { id, invite_token, invite_url }
-//   GET   /api/invite/:token                    -> { id, title, date_start, date_end }
+//   GET   /api/invite/:token                    -> { id, title, date_mode, date_start, date_end, dates }
 //   PUT   /api/invite/:token/availability       -> { participant_id, moment_id }
 //   GET   /api/invite/:token/intersection       -> { dates: IntersectionDate[] }
 //
@@ -13,6 +13,7 @@
 
 import axios, { AxiosError } from "axios";
 import type {
+  CreateDatesMomentInput,
   CreateMomentInput,
   SubmitAvailabilityInput,
 } from "./validators/moment";
@@ -36,8 +37,12 @@ export interface CreateMomentResponse {
 export interface MomentByInvite {
   id: string;
   title: string;
+  date_mode: "range" | "dates";
   date_start: string; // YYYY-MM-DD
-  date_end: string;   // YYYY-MM-DD
+  date_end: string; // YYYY-MM-DD
+  // `null` for range (votable days are the inclusive span).
+  // Sorted unique YYYY-MM-DD candidates for dates mode.
+  dates: string[] | null;
 }
 
 export interface SubmitAvailabilityResponse {
@@ -85,18 +90,26 @@ function extractError(err: unknown): Error {
 
 // Client -------------------------------------------------------------------
 
+function postMoment(
+  client: JsonClient,
+  input: CreateMomentInput | CreateDatesMomentInput,
+): Promise<CreateMomentResponse> {
+  return client
+    .post<CreateMomentResponse>("/api/moments", input)
+    .then(({ data }) => data)
+    .catch((err: unknown) => {
+      throw extractError(err);
+    });
+}
+
 export function createApi(client: JsonClient) {
   return {
     async createMoment(input: CreateMomentInput): Promise<CreateMomentResponse> {
-      try {
-        const { data } = await client.post<CreateMomentResponse>(
-          "/api/moments",
-          input,
-        );
-        return data;
-      } catch (err) {
-        throw extractError(err);
-      }
+      return postMoment(client, input);
+    },
+
+    async createDatesMoment(input: CreateDatesMomentInput): Promise<CreateMomentResponse> {
+      return postMoment(client, input);
     },
 
     async getMoment(token: string): Promise<MomentByInvite> {

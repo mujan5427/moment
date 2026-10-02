@@ -64,8 +64,10 @@ describe("createApi", () => {
             data: {
               id: "m1",
               title: "Brunch",
+              date_mode: "range",
               date_start: "2026-10-01",
               date_end: "2026-10-07",
+              dates: null,
             },
           };
         },
@@ -89,7 +91,19 @@ describe("createApi", () => {
 
     const moment = await api.getMoment("a/b c");
     assert.equal(moment.title, "Brunch");
+    assert.equal(moment.date_mode, "range");
+    assert.equal(moment.dates, null);
     assert.equal(calls[1][0], "/api/invite/a%2Fb%20c");
+
+    await api.createDatesMoment({
+      title: "Picks",
+      date_mode: "dates",
+      dates: ["2026-11-02", "2026-11-01"],
+    });
+    assert.deepEqual(calls[2], [
+      "/api/moments",
+      { title: "Picks", date_mode: "dates", dates: ["2026-11-02", "2026-11-01"] },
+    ]);
 
     const submitted = await api.submitAvailability("tok", {
       display_name: "Ada",
@@ -99,7 +113,7 @@ describe("createApi", () => {
 
     const intersection = await api.getIntersection("tok");
     assert.deepEqual(intersection.dates, []);
-    assert.equal(calls[3][0], "/api/invite/tok/intersection");
+    assert.equal(calls[4][0], "/api/invite/tok/intersection");
   });
 
   it("prefers a Zod issue, then message, then error code, then the axios message", async () => {

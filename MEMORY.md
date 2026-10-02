@@ -36,6 +36,7 @@ One line per entry:
 - 2026-09-25 | Create could skip writing `moment.created.v1` and unit tests still passed | `localCreated` tests never execute the home-page onSuccess wire | Happy-path E2E reads `moment.created.v1` after create and checks `moment.participants.v1` did not gain that moment | AWA-56
 - 2026-10-02 | A create-page calendar day could land on the previous date in Asia/Taipei | `toISOString()` formats the UTC day, not the local calendar day | Build `YYYY-MM-DD` from local year/month/day (`toLocalYmd` / `fromLocalYmd`); unit test under `TZ=Asia/Taipei` and `America/Los_Angeles` | AWA-57
 - 2026-10-02 | Past create-page days stayed selectable, or “today” could shift in Taiwan | Today was not taken from the local calendar day | Disable days before local today in the picker only; do not change `createMomentSchema` | AWA-57
+- 2026-10-02 | A dates-mode gap day would show up as a zero-vote heatmap cell | Intersection walked `[date_start, date_end]` for every moment | `date_mode` `dates` stores candidate rows and scores only those dates; a non-candidate vote is `400` `invalid_request`; range stays the inclusive span and GET `dates` is `null` | AWA-58
 
 ## Promoted
 
