@@ -5,9 +5,13 @@ import { formatDateRangeSummary } from "../src/lib/dateSummary.ts";
  * Select a create-page range by tapping calendar days.
  * Navigates months until each day is on screen.
  */
+export async function clickCreateDay(page: Page, iso: string) {
+  await clickDay(page, iso);
+}
+
 export async function pickCreateRange(page: Page, start: string, end: string) {
-  await clickDay(page, start);
-  await clickDay(page, end);
+  await clickCreateDay(page, start);
+  await clickCreateDay(page, end);
   await expect(page.locator("form")).toContainText(
     formatDateRangeSummary({ start, end }, "en-us"),
   );

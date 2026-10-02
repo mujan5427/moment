@@ -1,11 +1,12 @@
 import { expect, type Page } from "@playwright/test";
 import { expandRangeToDates } from "../src/lib/dateMode.ts";
-import { formatDayCount, formatMonthDay } from "../src/lib/dateSummary.ts";
-import { pickCreateRange } from "./pick-create-range";
+import { formatCreateDatesSummary } from "../src/lib/dateSummary.ts";
+import { pinnedTodayDate } from "./dates";
+import { clickCreateDay, pickCreateRange } from "./pick-create-range";
 
 /**
  * Select an exact set of create-page candidate days.
- * Picks the bounding range, switches to specific dates, then removes gaps.
+ * Picks the bounding range, switches to specific dates, then taps gap days again.
  */
 export async function pickCreateDates(page: Page, dates: readonly string[]) {
   const sorted = [...dates].sort();
@@ -16,16 +17,26 @@ export async function pickCreateDates(page: Page, dates: readonly string[]) {
   await pickCreateRange(page, start, end);
   await page.getByRole("radio", { name: "Specific dates" }).click();
   await expect(
-    page.getByText("Selected every day in the range. Tap × to remove any."),
+    page.getByText("Selected every day in the range. Tap a day again to remove it."),
   ).toBeVisible();
 
   const keep = new Set(sorted);
   for (const iso of expandRangeToDates(start, end)) {
     if (keep.has(iso)) continue;
-    await page
-      .getByRole("button", { name: `Remove ${formatMonthDay(iso, "en-us")}`, exact: true })
-      .click();
+    await clickCreateDay(page, iso);
   }
 
-  await expect(page.getByText(formatDayCount(sorted.length, "en-us"), { exact: true })).toBeVisible();
+  const summary = formatCreateDatesSummary(sorted, "en-us", pinnedTodayDate());
+  const live = page.locator("[aria-live='polite']").filter({
+    hasText: summary.kind === "many" ? summary.count : summary.text,
+  });
+  await expect(live).toHaveCount(1);
+  if (summary.kind === "many") {
+    await expect(live.getByText(summary.count, { exact: true })).toBeVisible();
+    await expect(live.getByText(summary.span, { exact: true })).toBeVisible();
+    await expect(live.getByText(summary.note, { exact: true })).toBeVisible();
+  } else {
+    await expect(live.getByText(summary.text, { exact: true })).toBeVisible();
+  }
+  await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(0);
 }

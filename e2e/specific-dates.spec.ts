@@ -1,11 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
+import { expandRangeToDates } from "../src/lib/dateMode.ts";
 import {
   formatCandidateDateSpan,
-  formatDayCount,
-  formatMonthDay,
+  formatCreateDatesSummary,
+  formatDateRangeSummary,
 } from "../src/lib/dateSummary.ts";
-import { DAY, OTHER_DAY, TODAY, pinBrowserToday } from "./dates";
+import { DAY, OTHER_DAY, TODAY, pinBrowserToday, pinnedTodayDate } from "./dates";
 import { pickCreateDates } from "./pick-create-dates";
+import { clickCreateDay } from "./pick-create-range";
 import { revealDay } from "./reveal-day";
 
 function addDays(iso: string, days: number): string {
@@ -57,20 +59,47 @@ test("labels the date type toggle in zh-TW and converts between modes", async ({
   await expect(dates).toBeChecked();
   await expect(dates).toHaveClass(/bg-white/);
   await expect(dates).not.toHaveClass(/bg-primary/);
-  await expect(page.locator("form")).toContainText(formatDayCount(14, "zh-tw"));
-  await expect(page.getByRole("button", { name: /^移除 / }).first()).toBeVisible();
+  const selected = expandRangeToDates(TODAY, addDays(TODAY, 13));
+  const summary = formatCreateDatesSummary(selected, "zh-tw", pinnedTodayDate());
+  assertMany(summary);
+  const live = page.locator("[aria-live='polite']").filter({ hasText: summary.count });
+  await expect(live).toHaveCount(1);
+  await expect(live.getByText(summary.count, { exact: true })).toBeVisible();
+  await expect(live.getByText(summary.span, { exact: true })).toBeVisible();
+  await expect(live.getByText(summary.note, { exact: true })).toBeVisible();
+  await expect(live.locator("p").nth(0)).toHaveClass(/font-semibold/);
+  await expect(live.locator("p").nth(1)).toHaveClass(/text-ink-75/);
+  await expect(live.locator("p").nth(2)).toHaveClass(/text-ink-60/);
+  await expect(live).not.toHaveClass(/text-primary/);
+  await expect(page.getByRole("button", { name: /^移除 / })).toHaveCount(0);
+  await expect(page.getByText("共 14 天", { exact: true })).toHaveCount(0);
   await expect(
-    page.getByText("已把區間內每天都選起來，可以按 × 拿掉不要的日子。"),
+    page.getByText("點選要開放投票的日子，再點一次可取消。"),
+  ).toBeVisible();
+  await expect(
+    page.getByText("已把區間內每天都選起來，再點一次日期可以取消。"),
   ).toBeVisible();
 
   await page.keyboard.press("ArrowLeft");
   await expect(range).toBeChecked();
   await expect(
-    page.getByText("已把區間內每天都選起來，可以按 × 拿掉不要的日子。"),
+    page.getByText("已把區間內每天都選起來，再點一次日期可以取消。"),
   ).toHaveCount(0);
+  await expect(page.getByText(summary.note)).toHaveCount(0);
+  await expect(page.locator("[aria-live='polite']").filter({ hasText: summary.count })).toHaveCount(0);
   await expect(page.getByText("已改為從最早到最晚的連續區間。")).toBeVisible();
-  await expect(page.locator("form")).toContainText("共 14 天");
+  await expect(page.locator("form")).toContainText(
+    formatDateRangeSummary({ start: TODAY, end: addDays(TODAY, 13) }, "zh-tw"),
+  );
 });
+
+function assertMany(
+  summary: ReturnType<typeof formatCreateDatesSummary>,
+): asserts summary is Extract<ReturnType<typeof formatCreateDatesSummary>, { kind: "many" }> {
+  if (summary.kind !== "many") {
+    throw new Error(`expected many days, got ${summary.kind}`);
+  }
+}
 
 test("requires at least one specific date", async ({ page }) => {
   await pinBrowserToday(page);
@@ -78,10 +107,13 @@ test("requires at least one specific date", async ({ page }) => {
   await page.getByLabel("What are we planning?").fill("Empty dates");
   await pickCreateDates(page, [DAY, OTHER_DAY]);
   for (const iso of [DAY, OTHER_DAY]) {
-    await page
-      .getByRole("button", { name: `Remove ${formatMonthDay(iso, "en-us")}`, exact: true })
-      .click();
+    await clickCreateDay(page, iso);
   }
+  const empty = formatCreateDatesSummary([], "en-us", pinnedTodayDate());
+  if (empty.kind !== "empty") throw new Error("expected an empty summary");
+  await expect(
+    page.locator("[aria-live='polite']").filter({ hasText: empty.text }).getByText(empty.text, { exact: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Create moment & copy link" }).click();
   await expect(page.getByText("Pick at least one day.", { exact: true })).toBeVisible();
   await expect(page.getByText("Moment created")).toHaveCount(0);

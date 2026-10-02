@@ -28,17 +28,11 @@ export function formatDayCount(days: number, locale: string): string {
   return `${days} ${unit}`;
 }
 
-/** Month and day for a chip remove label, e.g. `10/9` or `Oct 9`. */
+/** Month and day without a weekday, e.g. `10/9` or `Oct 9`. */
 export function formatMonthDay(iso: string, locale: string): string {
   const date = fromLocalYmd(iso);
   if (isZh(locale)) return format(date, "M/d");
   return format(date, "MMM d", { locale: dateFnsLocale(locale) });
-}
-
-/** Accessible name for a specific-date chip, e.g. `移除 10/9`. */
-export function formatRemoveDateLabel(iso: string, locale: string): string {
-  const day = formatMonthDay(iso, locale);
-  return isZh(locale) ? `移除 ${day}` : `Remove ${day}`;
 }
 
 function dayCountSuffix(days: number, locale: string): string {
@@ -159,6 +153,68 @@ export function formatCandidateDateSpan(
   if (!parts.start) return "";
   if (!parts.end) return parts.start;
   return `${parts.start}${parts.separator}${parts.end}`;
+}
+
+const CREATE_DATES_EMPTY = {
+  zh: "還沒選日期，點日曆上的日子加入。",
+  en: "No days yet. Tap days on the calendar to add them.",
+} as const;
+
+const CREATE_DATES_NOTE = {
+  zh: "只有日曆上標橘色的日子會開放投票，中間沒選的日子不算。",
+  en: "Only the days highlighted in orange are open for voting. Days in between aren't included.",
+} as const;
+
+export type CreateDatesSummary =
+  | { kind: "empty"; text: string }
+  | { kind: "single"; text: string }
+  | {
+      kind: "many";
+      count: string;
+      span: string;
+      note: string;
+    };
+
+/**
+ * Create-page summary for specific dates. Two or more days always include the
+ * note, including when the days happen to be consecutive. The span uses a
+ * middle dot, never an en dash. Years follow {@link formatCandidateDateSpan}:
+ * omitted when every day is in `today`'s local year, otherwise on both ends.
+ */
+export function formatCreateDatesSummary(
+  dates: readonly string[],
+  locale: string,
+  today: Date,
+): CreateDatesSummary {
+  const sorted = uniqueSorted(dates);
+  const zh = isZh(locale);
+  if (sorted.length === 0) {
+    return { kind: "empty", text: zh ? CREATE_DATES_EMPTY.zh : CREATE_DATES_EMPTY.en };
+  }
+  const todayYear = today.getFullYear();
+  const withYear = sorted.some((iso) => Number(iso.slice(0, 4)) !== todayYear);
+  const earliest = formatCandidateEndpoint(sorted[0]!, locale, withYear, true);
+  if (sorted.length === 1) {
+    return {
+      kind: "single",
+      text: zh ? `已選 1 天：${earliest}` : `1 day selected: ${earliest}`,
+    };
+  }
+  const latest = formatCandidateEndpoint(
+    sorted[sorted.length - 1]!,
+    locale,
+    withYear,
+    true,
+  );
+  const count = sorted.length;
+  return {
+    kind: "many",
+    count: zh ? `已選 ${count} 天` : `${count} days selected`,
+    span: zh
+      ? `最早 ${earliest}\u30FB最晚 ${latest}`
+      : `Earliest ${earliest} \u00B7 Latest ${latest}`,
+    note: zh ? CREATE_DATES_NOTE.zh : CREATE_DATES_NOTE.en,
+  };
 }
 
 /**
