@@ -172,3 +172,15 @@ Merging into `master` auto-deploys production on Vercel. There is no Promote
 step. A green run of `lint`, `typecheck`, `test`, `build`, `api-smoke`, and
 `e2e` is what the process requires before that merge. The merge is the
 production release.
+
+## Schema migration and HOLD
+
+A pull request that changes the schema (`prisma/**`), or that would cause
+such an unreleased schema change to go live, may merge into `master` only
+after it is confirmed the production database has had that migration applied
+by hand. Until AWA-62 restores `prisma migrate deploy`, production
+migrations stay manual.
+
+Do not merge a pull request that has a HOLD comment. Do not merge a pull
+request that PM or Justin asked to pause, unless it has been explicitly
+released.
