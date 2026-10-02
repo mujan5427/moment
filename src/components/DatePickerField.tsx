@@ -9,6 +9,7 @@ import {
   type DayButtonProps,
   type Modifiers,
 } from "react-day-picker";
+import { formatDateRangeSummary } from "@/lib/dateSummary";
 import {
   fromLocalYmd,
   multipleDatesToYmd,
@@ -37,26 +38,31 @@ const pickerClassNames = {
     "pb-1 text-center text-[0.7rem] font-medium text-ink-60",
   day: "p-0.5 text-center align-middle",
   day_button:
-    "mx-auto flex size-10 items-center justify-center rounded-lg border-0 p-0 text-sm select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+    "mx-auto flex size-10 items-center justify-center rounded-lg border-0 p-0 text-sm select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-100",
   hidden: "invisible",
   footer: "mt-2 text-center text-sm text-ink-60",
 };
 
 function dayStateClass(modifiers: Modifiers): string {
-  const todayRing =
-    modifiers.today && !modifiers.selected
-      ? " ring-1 ring-inset ring-primary"
-      : "";
   if (modifiers.range_middle) {
-    return `bg-primary/15 font-medium text-ink hover:bg-primary/25${todayRing}`;
+    return "bg-primary/15 font-medium text-ink hover:bg-primary/25";
   }
   if (modifiers.selected || modifiers.range_start || modifiers.range_end) {
     return "bg-primary font-semibold text-primary-text hover:bg-primary-dark";
   }
-  if (modifiers.outside || modifiers.disabled) {
+  // Outside days stay muted and unfilled, including when they are also in the past.
+  if (modifiers.outside) {
     return "bg-transparent text-ink-45";
   }
-  return `bg-subtle text-ink hover:bg-divider${todayRing}`;
+  if (modifiers.disabled) {
+    return "cursor-not-allowed bg-transparent text-ink-45";
+  }
+  const todayMark = modifiers.today ? " ring-1 ring-inset ring-ink-75" : "";
+  return `bg-subtle text-ink hover:bg-divider${todayMark}`;
+}
+
+function localTodayDate(): Date {
+  return fromLocalYmd(toLocalYmd(new Date()));
 }
 
 function PickerDayButton({
@@ -130,8 +136,10 @@ function RangeDatePicker({
   value: DatePickerSelection<"range">;
   onChange: (value: DatePickerSelection<"range">) => void;
 }) {
+  const locale = useLocale();
   const shared = useCalendarChrome(chrome["aria-label"]);
   const { start, end } = value;
+  const [today] = useState(localTodayDate);
   const [range, setRange] = useState<DateRange | undefined>(() =>
     ymdToRange({ start, end }),
   );
@@ -148,6 +156,16 @@ function RangeDatePicker({
     });
   }, [start, end]);
 
+  const summary = formatDateRangeSummary(
+    range?.from
+      ? {
+          start: toLocalYmd(range.from),
+          end: range.to ? toLocalYmd(range.to) : undefined,
+        }
+      : { start, end },
+    locale,
+  );
+
   return (
     <div className={chrome.className}>
       <DayPicker
@@ -157,6 +175,8 @@ function RangeDatePicker({
         selected={range}
         month={month}
         onMonthChange={setMonth}
+        today={today}
+        disabled={{ before: today }}
         onSelect={(next) => {
           const committed = rangeToYmd(next);
           if (!committed) {
@@ -169,6 +189,7 @@ function RangeDatePicker({
         footer={footer}
         {...shared}
       />
+      <p className="mt-3 text-sm text-ink">{summary}</p>
     </div>
   );
 }
@@ -183,8 +204,9 @@ function MultipleDatePicker({
   onChange: (value: DatePickerSelection<"multiple">) => void;
 }) {
   const shared = useCalendarChrome(chrome["aria-label"]);
+  const [today] = useState(localTodayDate);
   const [month, setMonth] = useState(() =>
-    value[0] ? fromLocalYmd(value[0]) : new Date(),
+    value[0] ? fromLocalYmd(value[0]) : today,
   );
 
   return (
@@ -194,6 +216,8 @@ function MultipleDatePicker({
         selected={ymdToDates(value)}
         month={month}
         onMonthChange={setMonth}
+        today={today}
+        disabled={{ before: today }}
         onSelect={(dates) => onChange(multipleDatesToYmd(dates))}
         footer={footer}
         {...shared}

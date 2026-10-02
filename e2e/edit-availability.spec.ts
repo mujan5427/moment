@@ -1,17 +1,13 @@
 import { expect, test } from "@playwright/test";
+import { END, FIRST, NEXT, OUTSIDE, START, pinBrowserToday } from "./dates";
 import { pickCreateRange } from "./pick-create-range";
-
-const START = "2026-10-01";
-const END = "2026-10-07";
-const FIRST = "2026-10-02";
-const NEXT = ["2026-10-05", "2026-10-06"] as const;
-const OUTSIDE = "2026-10-08";
 
 test("edits a submission and keeps days outside the range disabled", async ({
   page,
 }) => {
   const title = `E2E edit ${Date.now().toString(36)}`;
 
+  await pinBrowserToday(page);
   await page.goto("/en-us");
   await page.getByLabel("What are we planning?").fill(title);
   await pickCreateRange(page, START, END);

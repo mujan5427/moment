@@ -1,9 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { DAY, END, OTHER_DAY, START, pinBrowserToday } from "./dates";
 import { pickCreateRange } from "./pick-create-range";
-
-const START = "2026-10-01";
-const END = "2026-10-07";
-const DAY = "2026-10-02";
 
 test("rejects a duplicate display name and accepts a different one", async ({
   page,
@@ -12,6 +9,7 @@ test("rejects a duplicate display name and accepts a different one", async ({
 }) => {
   const title = `E2E names ${Date.now().toString(36)}`;
 
+  await pinBrowserToday(page);
   await page.goto("/en-us");
   await page.getByLabel("What are we planning?").fill(title);
   await pickCreateRange(page, START, END);
@@ -34,10 +32,11 @@ test("rejects a duplicate display name and accepts a different one", async ({
   });
   try {
     const other = await guest.newPage();
+    await pinBrowserToday(other);
     await other.goto(inviteUrl);
     await expect(other).toHaveURL(/\/en-us\/m\//);
     await other.getByLabel("Your display name").fill("Ada");
-    await other.getByRole("button", { name: "2026-10-03", exact: true }).click();
+    await other.getByRole("button", { name: OTHER_DAY, exact: true }).click();
     await other.getByRole("button", { name: "Submit availability" }).click();
 
     await expect(
@@ -52,7 +51,7 @@ test("rejects a duplicate display name and accepts a different one", async ({
     await other.getByRole("button", { name: "Submit availability" }).click();
     await expect(other.getByText("Bo — 1 day")).toBeVisible();
     await expect(
-      other.getByRole("button", { name: "2026-10-03, 1 of 2 available" }),
+      other.getByRole("button", { name: `${OTHER_DAY}, 1 of 2 available` }),
     ).toBeEnabled();
     await expect(
       other.getByRole("button", { name: `${DAY}, 1 of 2 available` }),

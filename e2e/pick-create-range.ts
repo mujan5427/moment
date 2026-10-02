@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { formatDateRangeSummary } from "../src/lib/dateSummary.ts";
 
 /**
  * Select a create-page range by tapping calendar days.
@@ -7,9 +8,9 @@ import { expect, type Page } from "@playwright/test";
 export async function pickCreateRange(page: Page, start: string, end: string) {
   await clickDay(page, start);
   await clickDay(page, end);
-  const form = page.locator("form");
-  await expect(form).toContainText(start);
-  await expect(form).toContainText(end);
+  await expect(page.locator("form")).toContainText(
+    formatDateRangeSummary({ start, end }, "en-us"),
+  );
 }
 
 async function clickDay(page: Page, iso: string) {

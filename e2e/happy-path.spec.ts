@@ -1,10 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import { END, ONLY_ADA, SHARED, START, pinBrowserToday } from "./dates";
 import { pickCreateRange } from "./pick-create-range";
-
-const START = "2026-10-01";
-const END = "2026-10-07";
-const SHARED = ["2026-10-02", "2026-10-03"] as const;
-const ONLY_ADA = "2026-10-04";
 
 /** Same UTC short date the heatmap chips use (`formatShortDate`, en-US). */
 function shortDate(iso: string): string {
@@ -133,6 +129,7 @@ test("creates a moment, shares the link, and shows unanimous overlap", async ({
 }) => {
   const title = `E2E brunch ${Date.now().toString(36)}`;
 
+  await pinBrowserToday(page);
   await page.goto("/en-us");
   await seedForeignCreated(page);
   const participantsBefore = await page.evaluate(
@@ -185,6 +182,7 @@ test("creates a moment, shares the link, and shows unanimous overlap", async ({
   });
   try {
     const bo = await guest.newPage();
+    await pinBrowserToday(bo);
     await bo.goto(inviteUrl);
     await expect(bo).toHaveURL(/\/en-us\/m\//);
     await expect(bo.getByRole("heading", { name: title })).toBeVisible();

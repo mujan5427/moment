@@ -231,15 +231,6 @@ export default function HomePage() {
               setDateEnd(next.end);
             }}
           />
-          <p className="text-sm text-ink">
-            <span className="text-ink-60">{t("voteFrom")}</span>{" "}
-            <span className="font-medium">{dateStart}</span>
-            <span className="mx-1.5 text-ink-45" aria-hidden="true">
-              →
-            </span>
-            <span className="text-ink-60">{t("voteTo")}</span>{" "}
-            <span className="font-medium">{dateEnd}</span>
-          </p>
         </div>
 
         {(formError || createMutation.error) && (

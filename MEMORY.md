@@ -35,6 +35,7 @@ One line per entry:
 - 2026-09-24 | Moments this browser created had no local record for a later claim | Guest create success only lived in React state | After a successful create, store `{ momentId, inviteToken, title?, createdAt }` under `moment.created.v1`, deduped by momentId, separate from participants; the list is a same-device bridge, not ownership | AWA-55
 - 2026-09-25 | Create could skip writing `moment.created.v1` and unit tests still passed | `localCreated` tests never execute the home-page onSuccess wire | Happy-path E2E reads `moment.created.v1` after create and checks `moment.participants.v1` did not gain that moment | AWA-56
 - 2026-10-02 | A create-page calendar day could land on the previous date in Asia/Taipei | `toISOString()` formats the UTC day, not the local calendar day | Build `YYYY-MM-DD` from local year/month/day (`toLocalYmd` / `fromLocalYmd`); unit test under `TZ=Asia/Taipei` and `America/Los_Angeles` | AWA-57
+- 2026-10-02 | Past create-page days stayed selectable, or “today” could shift in Taiwan | Today was not taken from the local calendar day | Disable days before local today in the picker only; do not change `createMomentSchema` | AWA-57
 
 ## Promoted
 
