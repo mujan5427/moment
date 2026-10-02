@@ -18,7 +18,21 @@ export async function pickCreateDates(page: Page, dates: readonly string[]) {
   await page.getByRole("radio", { name: "Specific dates" }).click();
   await expect(
     page.getByText("Selected every day in the range. Tap a day again to remove it."),
-  ).toBeVisible();
+  ).toHaveCount(0);
+
+  const expanded = expandRangeToDates(start, end);
+  const expandedSummary = formatCreateDatesSummary(expanded, "en-us", pinnedTodayDate());
+  const expandedLive = page.locator("[aria-live='polite']").filter({
+    hasText: expandedSummary.kind === "many" ? expandedSummary.count : expandedSummary.text,
+  });
+  await expect(expandedLive).toHaveCount(1);
+  if (expandedSummary.kind === "many") {
+    await expect(expandedLive.getByText(expandedSummary.count, { exact: true })).toBeVisible();
+    await expect(expandedLive.getByText(expandedSummary.span, { exact: true })).toBeVisible();
+    await expect(expandedLive.getByText(expandedSummary.note, { exact: true })).toBeVisible();
+  } else {
+    await expect(expandedLive.getByText(expandedSummary.text, { exact: true })).toBeVisible();
+  }
 
   const keep = new Set(sorted);
   for (const iso of expandRangeToDates(start, end)) {

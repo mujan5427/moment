@@ -29,7 +29,6 @@ interface CreateDraft {
   dateEnd: IsoDate;
   specificDates: IsoDate[];
   showRangeFromDatesHint: boolean;
-  showDatesFromRangeHint: boolean;
   created: CreatedMoment | null;
   copyState: CopyState;
   setTitle: (value: string) => void;
@@ -38,7 +37,6 @@ interface CreateDraft {
   setDateEnd: (value: IsoDate) => void;
   setSpecificDates: (value: IsoDate[]) => void;
   setShowRangeFromDatesHint: (value: boolean) => void;
-  setShowDatesFromRangeHint: (value: boolean) => void;
   setCreated: (value: CreatedMoment | null) => void;
   setCopyState: (value: CopyState) => void;
   resetCreated: () => void;
@@ -53,7 +51,6 @@ export function CreateDraftProvider({ children }: { children: ReactNode }) {
   const [dateEnd, setDateEnd] = useState(() => addDaysIso(todayIso(), 13));
   const [specificDates, setSpecificDates] = useState<IsoDate[]>([]);
   const [showRangeFromDatesHint, setShowRangeFromDatesHint] = useState(false);
-  const [showDatesFromRangeHint, setShowDatesFromRangeHint] = useState(false);
   const [created, setCreated] = useState<CreatedMoment | null>(null);
   const [copyState, setCopyState] = useState<CopyState>("idle");
 
@@ -71,7 +68,6 @@ export function CreateDraftProvider({ children }: { children: ReactNode }) {
       dateEnd,
       specificDates,
       showRangeFromDatesHint,
-      showDatesFromRangeHint,
       created,
       copyState,
       setTitle,
@@ -80,7 +76,6 @@ export function CreateDraftProvider({ children }: { children: ReactNode }) {
       setDateEnd,
       setSpecificDates,
       setShowRangeFromDatesHint,
-      setShowDatesFromRangeHint,
       setCreated,
       setCopyState,
       resetCreated,
@@ -92,7 +87,6 @@ export function CreateDraftProvider({ children }: { children: ReactNode }) {
       dateEnd,
       specificDates,
       showRangeFromDatesHint,
-      showDatesFromRangeHint,
       created,
       copyState,
       resetCreated,
