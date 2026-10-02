@@ -70,6 +70,64 @@ export function formatDateRangeSummary(
   return `${startLabel}${separator}${formatLocalDay(end, locale)}${count}`;
 }
 
+const CANDIDATE_RANGE_DASH = " – ";
+
+function uniqueSorted(dates: readonly string[]): string[] {
+  return [...new Set(dates)].sort();
+}
+
+function formatCandidateEndpoint(
+  iso: string,
+  locale: string,
+  withYear: boolean,
+  withWeekday: boolean,
+): string {
+  const date = fromLocalYmd(iso);
+  const fnsLocale = dateFnsLocale(locale);
+  if (isZh(locale)) {
+    if (withWeekday) {
+      return withYear
+        ? format(date, "yyyy/M/d（EEEEE）", { locale: fnsLocale })
+        : formatLocalDay(iso, locale);
+    }
+    return withYear ? format(date, "yyyy/M/d") : formatMonthDay(iso, locale);
+  }
+  if (withWeekday) {
+    return format(date, withYear ? "EEE, MMM d, yyyy" : "EEE, MMM d", {
+      locale: fnsLocale,
+    });
+  }
+  return withYear
+    ? format(date, "MMM d, yyyy", { locale: fnsLocale })
+    : formatMonthDay(iso, locale);
+}
+
+/**
+ * Earliest-to-latest span for a dates-mode subtitle (`{span}` in `datesSummary`).
+ * A single day includes its weekday. Years are omitted when every day is in
+ * `today`'s local calendar year; otherwise both ends include the year.
+ */
+export function formatCandidateDateSpan(
+  dates: readonly string[],
+  locale: string,
+  today: Date,
+): string {
+  const sorted = uniqueSorted(dates);
+  if (sorted.length === 0) return "";
+  const todayYear = today.getFullYear();
+  const withYear = sorted.some((iso) => Number(iso.slice(0, 4)) !== todayYear);
+  const single = sorted.length === 1;
+  const start = formatCandidateEndpoint(sorted[0]!, locale, withYear, single);
+  if (single) return start;
+  const end = formatCandidateEndpoint(
+    sorted[sorted.length - 1]!,
+    locale,
+    withYear,
+    false,
+  );
+  return `${start}${CANDIDATE_RANGE_DASH}${end}`;
+}
+
 /**
  * One line for a specific-date selection, used on the create success screen.
  * An empty list is only the day count.

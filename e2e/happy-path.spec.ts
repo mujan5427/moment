@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { formatShortDate } from "../src/lib/calendar.ts";
 import { END, ONLY_ADA, SHARED, START, pinBrowserToday } from "./dates";
 import { pickCreateRange } from "./pick-create-range";
 
@@ -172,6 +173,13 @@ test("creates a moment, shares the link, and shows unanimous overlap", async ({
   await page.getByRole("link", { name: "Open the moment" }).click();
   await expect(page).toHaveURL(/\/en-us\/m\//);
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  await expect(
+    page.getByText(
+      `${formatShortDate(START, "en-us")} — ${formatShortDate(END, "en-us")}`,
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await expect(page.getByText(/candidate day/)).toHaveCount(0);
   await submitDays(page, "Ada", [...SHARED, ONLY_ADA]);
   await expect(page.getByText("Ada — 3 days")).toBeVisible();
 

@@ -10,6 +10,7 @@ import { MonthCalendar } from "@/components/MonthCalendar";
 import { UnanimousChips } from "@/components/UnanimousChips";
 import { api, qk } from "@/lib/api";
 import { formatShortDate, monthOf } from "@/lib/calendar";
+import { formatCandidateDateSpan } from "@/lib/dateSummary";
 import { useCreateDraft, useVoteDrafts } from "@/lib/drafts";
 import {
   getLocalParticipant,
@@ -167,8 +168,21 @@ export function MomentView({ token }: MomentViewProps) {
             {moment.title}
           </h1>
           <p className="mt-1 text-sm text-ink-60">
-            {formatShortDate(moment.date_start, locale)} —{" "}
-            {formatShortDate(moment.date_end, locale)}
+            {moment.date_mode === "dates"
+              ? t("datesSummary", {
+                  count: candidateDates?.length ?? 0,
+                  span: formatCandidateDateSpan(
+                    candidateDates ?? [],
+                    locale,
+                    new Date(),
+                  ),
+                })
+              : (
+                <>
+                  {formatShortDate(moment.date_start, locale)} —{" "}
+                  {formatShortDate(moment.date_end, locale)}
+                </>
+              )}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">

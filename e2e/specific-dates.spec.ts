@@ -1,5 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
-import { formatDayCount, formatMonthDay } from "../src/lib/dateSummary.ts";
+import {
+  formatCandidateDateSpan,
+  formatDayCount,
+  formatMonthDay,
+} from "../src/lib/dateSummary.ts";
 import { DAY, OTHER_DAY, TODAY, pinBrowserToday } from "./dates";
 import { pickCreateDates } from "./pick-create-dates";
 import { revealDay } from "./reveal-day";
@@ -107,6 +111,14 @@ test("creates specific dates, votes, and greys non-candidate days", async ({
 
   await page.getByRole("link", { name: "Open the moment" }).click();
   await expect(page).toHaveURL(/\/en-us\/m\//);
+  const span = formatCandidateDateSpan(
+    CANDIDATES,
+    "en-us",
+    new Date(Number(TODAY.slice(0, 4)), 0, 1),
+  );
+  await expect(
+    page.getByText(`${CANDIDATES.length} candidate days · ${span}`, { exact: true }),
+  ).toBeVisible();
 
   const gap = await revealDay(page, GAP);
   await expect(gap).toBeDisabled();

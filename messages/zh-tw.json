@@ -37,6 +37,7 @@
   },
   "moment": {
     "eyebrow": "Moment",
+    "datesSummary": "{count} 個候選日・{span}",
     "newMoment": "新活動",
     "loading": "載入中…",
     "notFoundTitle": "找不到這個活動",

@@ -37,6 +37,7 @@
   },
   "moment": {
     "eyebrow": "Moment",
+    "datesSummary": "{count, plural, one {# candidate day} other {# candidate days}} · {span}",
     "newMoment": "New moment",
     "loading": "Loading…",
     "notFoundTitle": "Moment not found",
