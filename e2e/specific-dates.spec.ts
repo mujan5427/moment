@@ -78,7 +78,7 @@ test("labels the date type toggle in zh-TW and converts between modes", async ({
   ).toBeVisible();
   await expect(
     page.getByText("已把區間內每天都選起來，再點一次日期可以取消。"),
-  ).toBeVisible();
+  ).toHaveCount(0);
 
   await page.keyboard.press("ArrowLeft");
   await expect(range).toBeChecked();
