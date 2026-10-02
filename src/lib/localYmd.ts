@@ -34,6 +34,19 @@ export function fromLocalYmd(value: string): Date {
   return new Date(year, month - 1, day);
 }
 
+/**
+ * Toggle one calendar day in a selection.
+ * The result is unique and ascending. The input array is not mutated.
+ * Call this from a functional state update so a tap uses the latest list,
+ * not a full array computed from a stale calendar render.
+ */
+export function toggleIsoDate(dates: readonly string[], day: string): string[] {
+  const next = new Set(dates);
+  if (next.has(day)) next.delete(day);
+  else next.add(day);
+  return [...next].sort();
+}
+
 /** Multiple-mode selection: local calendar days, unique and ascending. */
 export function multipleDatesToYmd(dates: readonly Date[] | undefined): string[] {
   const days = new Set<string>();

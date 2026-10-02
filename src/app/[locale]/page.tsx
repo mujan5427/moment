@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { DatePickerField } from "@/components/DatePickerField";
 import { DateTypeToggle, type DateType } from "@/components/DateTypeToggle";
@@ -9,6 +9,7 @@ import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { api, type CreateMomentResponse } from "@/lib/api";
 import { useCreateDraft, type CreatedMoment } from "@/lib/drafts";
 import { datesToRange, expandRangeToDates } from "@/lib/dateMode";
+import { toggleIsoDate } from "@/lib/localYmd";
 import { formatSpecificDatesSummary } from "@/lib/dateSummary";
 import { addLocalCreated } from "@/lib/localCreated";
 import { useApiErrorMessage } from "@/lib/useApiErrorMessage";
@@ -75,6 +76,13 @@ export default function HomePage() {
   const [dateError, setDateError] = useState<string | null>(null);
   const [toastVisible, setToastVisible] = useState(false);
   const toastTimerRef = useRef<number | null>(null);
+  const toggleSpecificDay = useCallback(
+    (day: string) => {
+      setSpecificDates((current) => toggleIsoDate(current, day));
+      setDateError(null);
+    },
+    [setSpecificDates],
+  );
 
   useEffect(() => {
     return () => {
@@ -325,10 +333,7 @@ export default function HomePage() {
               mode="multiple"
               aria-label={t("datesHint")}
               value={specificDates}
-              onChange={(next) => {
-                setSpecificDates(next);
-                setDateError(null);
-              }}
+              onToggleDay={toggleSpecificDay}
             />
           ) : (
             <DatePickerField
