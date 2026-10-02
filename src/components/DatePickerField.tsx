@@ -9,7 +9,12 @@ import {
   type DayButtonProps,
   type Modifiers,
 } from "react-day-picker";
-import { formatDateRangeSummary } from "@/lib/dateSummary";
+import {
+  formatDateRangeSummary,
+  formatDayCount,
+  formatLocalDay,
+  formatRemoveDateLabel,
+} from "@/lib/dateSummary";
 import {
   fromLocalYmd,
   multipleDatesToYmd,
@@ -194,6 +199,43 @@ function RangeDatePicker({
   );
 }
 
+function SpecificDatesSummary({
+  dates,
+  onRemove,
+}: {
+  dates: readonly string[];
+  onRemove: (iso: string) => void;
+}) {
+  const locale = useLocale();
+  const t = useTranslations("create");
+
+  return (
+    <div className="mt-3 flex flex-col gap-2">
+      {dates.length > 0 && (
+        <ul aria-label={t("selectedDates")} className="flex flex-wrap gap-2">
+          {dates.map((iso) => (
+            <li
+              key={iso}
+              className="inline-flex items-center rounded-full border border-border bg-subtle pl-3 text-sm text-ink"
+            >
+              <span>{formatLocalDay(iso, locale)}</span>
+              <button
+                type="button"
+                onClick={() => onRemove(iso)}
+                aria-label={formatRemoveDateLabel(iso, locale)}
+                className="inline-flex size-11 items-center justify-center rounded-full text-lg leading-none text-ink-60 hover:bg-divider hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              >
+                <span aria-hidden="true">×</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-sm text-ink">{formatDayCount(dates.length, locale)}</p>
+    </div>
+  );
+}
+
 function MultipleDatePicker({
   value,
   onChange,
@@ -221,6 +263,10 @@ function MultipleDatePicker({
         onSelect={(dates) => onChange(multipleDatesToYmd(dates))}
         footer={footer}
         {...shared}
+      />
+      <SpecificDatesSummary
+        dates={value}
+        onRemove={(iso) => onChange(value.filter((day) => day !== iso))}
       />
     </div>
   );

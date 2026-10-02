@@ -150,10 +150,11 @@ export function MomentView({ token }: MomentViewProps) {
     });
   }
 
-  // Derived heatmap stats. The backend returns one entry per calendar day
-  // in [date_start, date_end] even when nobody has voted, so `total`
-  // (participants with SUBMITTED status) is consistent across every entry.
+  // Range mode returns one row per day in the span, including zero votes.
+  // Dates mode returns only candidate days, so gaps are not zero-vote cells.
   const intersectionDates = intersectionQuery.data?.dates ?? [];
+  const candidateDates =
+    moment.date_mode === "dates" ? (moment.dates ?? []) : undefined;
   const total = intersectionDates[0]?.total ?? 0;
   const unanimous = intersectionDates.filter((e) => e.isUnanimous);
 
@@ -208,6 +209,7 @@ export function MomentView({ token }: MomentViewProps) {
               <MonthCalendar
                 minDate={moment.date_start}
                 maxDate={moment.date_end}
+                candidateDates={candidateDates}
                 value={dates}
                 onChange={(next) => drafts.setDates(token, next)}
                 initialMonth={monthOf(moment.date_start)}
@@ -266,6 +268,7 @@ export function MomentView({ token }: MomentViewProps) {
               minDate={moment.date_start}
               maxDate={moment.date_end}
               entries={intersectionDates}
+              candidateDates={candidateDates}
               total={total}
               onSelectDate={(d) => openDate(d)}
             />

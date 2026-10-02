@@ -19,6 +19,11 @@ interface MonthCalendarProps {
   minDate: IsoDate;
   /** Latest selectable date (ISO). */
   maxDate: IsoDate;
+  /**
+   * Dates mode only. Days inside the span that are absent from this list
+   * are greyed and not clickable. Omit for a continuous range.
+   */
+  candidateDates?: readonly IsoDate[] | null;
   /** Currently selected dates (ISO). */
   value: IsoDate[];
   /** Called with the next selection when the user taps a day. */
@@ -34,6 +39,7 @@ interface MonthCalendarProps {
 export function MonthCalendar({
   minDate,
   maxDate,
+  candidateDates,
   value,
   onChange,
   initialMonth,
@@ -52,6 +58,10 @@ export function MonthCalendar({
   });
 
   const selected = useMemo(() => new Set(value), [value]);
+  const candidates = useMemo(
+    () => (candidateDates ? new Set(candidateDates) : null),
+    [candidateDates],
+  );
   const cells = useMemo(() => monthGrid(year, month1, 0), [year, month1]);
 
   const canGoPrev = compareIso(
@@ -109,7 +119,8 @@ export function MonthCalendar({
       <div className="grid grid-cols-7 gap-1">
         {cells.map((cell) => {
           const inRange = isBetweenIso(cell.iso, minDate, maxDate);
-          const enabled = cell.inMonth && inRange;
+          const isCandidate = !candidates || candidates.has(cell.iso);
+          const enabled = cell.inMonth && inRange && isCandidate;
           const isSelected = enabled && selected.has(cell.iso);
 
           const base =
@@ -118,9 +129,11 @@ export function MonthCalendar({
             ? "text-ink-45"
             : !inRange
               ? "text-ink-45 line-through"
-              : isSelected
-                ? "bg-primary text-primary-text font-semibold hover:bg-primary-dark"
-                : "bg-subtle text-ink hover:bg-divider active:bg-border";
+              : !isCandidate
+                ? "day-non-candidate"
+                : isSelected
+                  ? "bg-primary text-primary-text font-semibold hover:bg-primary-dark"
+                  : "bg-subtle text-ink hover:bg-divider active:bg-border";
 
           return (
             <button
@@ -131,6 +144,9 @@ export function MonthCalendar({
               className={`${base} ${stateClass} disabled:cursor-not-allowed`}
               aria-pressed={isSelected}
               aria-label={cell.iso}
+              data-candidate={
+                cell.inMonth && inRange ? (isCandidate ? "true" : "false") : undefined
+              }
             >
               {cell.day}
             </button>

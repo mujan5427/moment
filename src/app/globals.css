@@ -95,4 +95,10 @@
   .eyebrow {
     @apply text-xs font-semibold uppercase tracking-wide text-ink-60;
   }
+
+  /* Dates-mode days that are inside the span but not candidates.
+     Neutral grey, distinct from a zero-vote cell (bg-subtle). */
+  .day-non-candidate {
+    @apply cursor-not-allowed bg-border text-ink-75;
+  }
 }
