@@ -316,7 +316,7 @@ When nobody has submitted yet every scored date is returned with
 | Script                          | What it does                                          |
 | ------------------------------- | ----------------------------------------------------- |
 | `npm run dev`                   | Start the Next.js dev server.                         |
-| `npm run build`                 | Production build.                                     |
+| `npm run build`                 | Generate the Prisma client, then run the production build. Does not apply migrations. |
 | `npm run start`                 | Run the production build.                             |
 | `npm run lint`                  | ESLint (Next.js config).                              |
 | `npm run typecheck`             | `tsc --noEmit`.                                       |
