@@ -6,6 +6,7 @@ import {
   fromLocalYmd,
   multipleDatesToYmd,
   rangeToYmd,
+  toggleIsoDate,
   toLocalYmd,
   ymdToDates,
   ymdToRange,
@@ -59,6 +60,34 @@ describe("multiple-mode value conversion", () => {
     assert.deepEqual(selected, []);
     assert.deepEqual(multipleDatesToYmd([]), []);
     assert.deepEqual(ymdToDates([]), []);
+  });
+});
+
+describe("toggleIsoDate", () => {
+  it("adds a day into sorted unique order", () => {
+    assert.deepEqual(toggleIsoDate(["2026-10-03", "2026-10-01"], "2026-10-02"), [
+      "2026-10-01",
+      "2026-10-02",
+      "2026-10-03",
+    ]);
+  });
+
+  it("removes a selected day and leaves the rest in order", () => {
+    assert.deepEqual(toggleIsoDate(["2026-10-01", "2026-10-02", "2026-10-04"], "2026-10-02"), [
+      "2026-10-01",
+      "2026-10-04",
+    ]);
+  });
+
+  it("can empty the selection and does not mutate the previous list", () => {
+    const current = ["2026-10-06"];
+    assert.deepEqual(toggleIsoDate(current, "2026-10-06"), []);
+    assert.deepEqual(current, ["2026-10-06"]);
+  });
+
+  it("chains two toggles of different days from the latest list", () => {
+    const afterFirst = toggleIsoDate(["2026-10-03", "2026-10-04", "2026-10-05"], "2026-10-03");
+    assert.deepEqual(toggleIsoDate(afterFirst, "2026-10-05"), ["2026-10-04"]);
   });
 });
 

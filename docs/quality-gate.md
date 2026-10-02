@@ -108,7 +108,8 @@ reused. CI throws the database away.
 ## Client E2E
 
 Job `e2e` in `.github/workflows/ci.yml` runs the Playwright suite
-(`npm run test:e2e`) in Chromium. It uses the same ephemeral Postgres,
+(`npm run test:e2e`) in Chromium, plus a 390×844 WebKit project for
+`e2e/slow-date-selection.spec.ts`. It uses the same ephemeral Postgres,
 `prisma migrate deploy`, and `next start` on `127.0.0.1:3000` as `api-smoke`.
 `node scripts/api-smoke.mjs --check` runs before migrate. Playwright loads
 `playwright.config.ts`, which calls `assertSafeTargets` from
@@ -139,8 +140,10 @@ The suite is three specs, all required:
 
 A break on any of those paths turns `e2e` red. `npm run test:e2e` must exit
 non-zero if any test fails or is skipped as a critical case. The workflow
-does not set `continue-on-error` on `e2e`. Chromium is the only browser
-project.
+does not set `continue-on-error` on `e2e`. Chromium runs the suite.
+`webkit-mobile` and `chromium-mobile` run `e2e/slow-date-selection.spec.ts`
+at 390×844 with touch. That spec defers the React commit across several
+taps so a stale full-array replace cannot pass.
 
 ## Production is refused
 

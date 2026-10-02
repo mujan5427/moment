@@ -6,7 +6,9 @@ import {
   useContext,
   useMemo,
   useState,
+  type Dispatch,
   type ReactNode,
+  type SetStateAction,
 } from "react";
 import { addDaysIso, todayIso, type IsoDate } from "@/lib/calendar";
 import type { CreateDateMode } from "@/lib/dateMode";
@@ -35,7 +37,7 @@ interface CreateDraft {
   setDateMode: (value: CreateDateMode) => void;
   setDateStart: (value: IsoDate) => void;
   setDateEnd: (value: IsoDate) => void;
-  setSpecificDates: (value: IsoDate[]) => void;
+  setSpecificDates: Dispatch<SetStateAction<IsoDate[]>>;
   setShowRangeFromDatesHint: (value: boolean) => void;
   setCreated: (value: CreatedMoment | null) => void;
   setCopyState: (value: CopyState) => void;

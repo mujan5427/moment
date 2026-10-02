@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { enUS, zhTW } from "date-fns/locale";
 import { useLocale, useTranslations } from "next-intl";
 import {
@@ -15,7 +15,6 @@ import {
 } from "@/lib/dateSummary";
 import {
   fromLocalYmd,
-  multipleDatesToYmd,
   rangeToYmd,
   toLocalYmd,
   ymdToDates,
@@ -110,25 +109,33 @@ export type DatePickerFieldProps = FieldChrome &
     | {
         mode: "multiple";
         value: DatePickerSelection<"multiple">;
-        onChange: (value: DatePickerSelection<"multiple">) => void;
+        onToggleDay: (day: string) => void;
       }
   );
 
 function useCalendarChrome(label: string | undefined) {
   const locale = useLocale();
   const t = useTranslations("heatmap");
-  return {
-    locale: pickerLocale(locale),
-    weekStartsOn: 0 as const,
-    showOutsideDays: true,
-    classNames: pickerClassNames,
-    components: { DayButton: PickerDayButton },
-    "aria-label": label,
-    labels: {
+  const labels = useMemo(
+    () => ({
       labelPrevious: () => t("previousMonth"),
       labelNext: () => t("nextMonth"),
-    },
-  };
+    }),
+    [t],
+  );
+  const components = useMemo(() => ({ DayButton: PickerDayButton }), []);
+  return useMemo(
+    () => ({
+      locale: pickerLocale(locale),
+      weekStartsOn: 0 as const,
+      showOutsideDays: true as const,
+      classNames: pickerClassNames,
+      components,
+      "aria-label": label,
+      labels,
+    }),
+    [locale, label, labels, components],
+  );
 }
 
 function RangeDatePicker({
@@ -227,17 +234,28 @@ function SpecificDatesSummary({
 
 function MultipleDatePicker({
   value,
-  onChange,
+  onToggleDay,
   footer,
   ...chrome
 }: FieldChrome & {
   value: DatePickerSelection<"multiple">;
-  onChange: (value: DatePickerSelection<"multiple">) => void;
+  onToggleDay: (day: string) => void;
 }) {
   const shared = useCalendarChrome(chrome["aria-label"]);
   const [today] = useState(localTodayDate);
   const [month, setMonth] = useState(() =>
     value[0] ? fromLocalYmd(value[0]) : today,
+  );
+  const selected = useMemo(() => ymdToDates(value), [value]);
+  const disabled = useMemo(() => ({ before: today }), [today]);
+  const handleSelect = useCallback(
+    (_dates: Date[] | undefined, triggerDate: Date) => {
+      // `_dates` is the whole selection computed from the rendered `selected`
+      // prop. Writing that array back drops any tap that has not re-rendered
+      // yet. The page toggles only this day against its latest state.
+      onToggleDay(toLocalYmd(triggerDate));
+    },
+    [onToggleDay],
   );
 
   return (
@@ -245,12 +263,12 @@ function MultipleDatePicker({
       {/* A second tap removes a day. `required` and `min` would block that. */}
       <DayPicker
         mode="multiple"
-        selected={ymdToDates(value)}
+        selected={selected}
         month={month}
         onMonthChange={setMonth}
         today={today}
-        disabled={{ before: today }}
-        onSelect={(dates) => onChange(multipleDatesToYmd(dates))}
+        disabled={disabled}
+        onSelect={handleSelect}
         footer={footer}
         {...shared}
       />
@@ -268,7 +286,7 @@ export function DatePickerField(props: DatePickerFieldProps) {
     return (
       <MultipleDatePicker
         value={props.value}
-        onChange={props.onChange}
+        onToggleDay={props.onToggleDay}
         aria-label={props["aria-label"]}
         className={props.className}
         footer={props.footer}
