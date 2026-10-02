@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     return validationError(parsed.error);
   }
 
-  const { title, date_start, date_end } = parsed.data;
+  const { title, date_mode, date_start, date_end, dates } = parsed.data;
 
   // 21 chars of nanoid alphabet gives ~149 bits of entropy, which is
   // comfortably unguessable for a shared invite link.
@@ -32,9 +32,17 @@ export async function POST(request: Request) {
   const moment = await prisma.moment.create({
     data: {
       title,
+      dateMode: date_mode,
       dateStart: parseIsoDate(date_start),
       dateEnd: parseIsoDate(date_end),
       inviteToken,
+      ...(date_mode === "dates"
+        ? {
+            candidateDates: {
+              create: (dates ?? []).map((date) => ({ date: parseIsoDate(date) })),
+            },
+          }
+        : {}),
     },
     select: { id: true, inviteToken: true },
   });

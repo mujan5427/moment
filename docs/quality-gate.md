@@ -93,7 +93,12 @@ and no Vercel Preview database.
 11. Resubmits with that `participant_id` (duplicate dates collapse) and expects the intersection to drop the removed days.
 12. Expects `409` `display_name_taken` when that participant is renamed onto another participant's name.
 13. Accepts the range endpoints (`date_start` and `date_end`) for a new display name.
-14. Expects `GET /api/health` to return `{ "ok": true }`.
+14. On the range moment, expects `date_mode: "range"`, `dates: null`, and an intersection that still lists every day from `date_start` through `date_end`. An out-of-range vote is `400` `invalid_request` with message `one or more dates fall outside the moment date range`.
+15. Creates a `dates` moment from an unsorted list with a duplicate. Expects sorted unique candidates, `date_start` / `date_end` equal to the min and max, and an intersection that contains only those candidates.
+16. Submits candidate votes, then expects `400` `invalid_request` with message `one or more dates are not candidate dates` for a gap day and for a day outside the bounding window. The intersection is unchanged.
+17. Expects `409` `display_name_taken` on that dates moment, including a rename onto another participant, and expects `participant_id` to stay stable on edit.
+18. Expects `400` `invalid_request` for an empty `dates` array on create, and expects an explicit `date_mode: "range"` create to read back with `dates: null`.
+19. Expects `GET /api/health` to return `{ "ok": true }`.
 
 Every assertion runs on each smoke. The script exits non-zero on the first miss. The job does not set `continue-on-error` and does not skip these cases.
 

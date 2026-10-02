@@ -22,11 +22,14 @@ The default and primary branch is **`master`**.
 
 Date-only availability. No durations, no time slots.
 
-| Model              | Fields                                                                                                                              | Notes                                                             |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| `Moment`           | `id` (cuid), `title`, `dateStart` (`@db.Date`), `dateEnd` (`@db.Date`), `inviteToken` (`@unique`), `createdAt`                      | The poll itself. Owns a single shared invite token.               |
-| `Participant`      | `id`, `momentId` (FK, cascade), `displayName`, `timezone?`, `status` (`PENDING` \| `SUBMITTED`), `createdAt`, `updatedAt`, `@@unique([momentId, displayName])` | Created when someone submits via the invite link. Display names are unique per Moment (AWA-41). |
-| `AvailabilityDate` | `id`, `participantId` (FK, cascade), `date` (`@db.Date`), `@@unique([participantId, date])`                                         | One row per free date per participant.                            |
+| Model                 | Fields                                                                                                                                                          | Notes                                                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `Moment`              | `id` (cuid), `title`, `dateStart` (`@db.Date`), `dateEnd` (`@db.Date`), `dateMode` (`range` \| `dates`, default `range`), `inviteToken` (`@unique`), `createdAt` | The poll itself. Owns a single shared invite token. Existing rows are `range`.                                                |
+| `MomentCandidateDate` | `id`, `momentId` (FK, cascade), `date` (`@db.Date`), `@@unique([momentId, date])`                                                                                 | Candidate days for `dates` mode. Range moments have no rows.                                                                  |
+| `Participant`         | `id`, `momentId` (FK, cascade), `displayName`, `timezone?`, `status` (`PENDING` \| `SUBMITTED`), `createdAt`, `updatedAt`, `@@unique([momentId, displayName])`   | Created when someone submits via the invite link. Display names are unique per Moment (AWA-41).                               |
+| `AvailabilityDate`    | `id`, `participantId` (FK, cascade), `date` (`@db.Date`), `@@unique([participantId, date])`                                                                       | One row per free date per participant.                                                                                         |
+
+Candidate dates are a child table, not a Postgres `date[]`. A range is an inclusive span and is not expanded into one row per day. `MomentCandidateDate` matches `AvailabilityDate`: unique `(momentId, date)`, cascade delete, and a direct membership check. `dateMode` defaults to `range`, so rows that already exist stay range moments without a date backfill.
 
 ### Invite model
 
@@ -90,13 +93,46 @@ All JSON payloads use `snake_case` for the fields listed below. Dates are
 
 ### `POST /api/moments`
 
-Create a new Moment and its shared invite token.
+Create a new Moment and its shared invite token. `date_mode` is `range` or
+`dates`. Omitting it means `range`.
+
+Range (unchanged contract):
 
 ```json
 { "title": "Team offsite", "date_start": "2026-10-01", "date_end": "2026-10-07" }
 ```
 
-Response `201`:
+`date_mode: "range"` is also accepted. `date_start` and `date_end` are
+required, must be real `YYYY-MM-DD` dates, and `date_start` must be on or
+before `date_end`. A `dates` array sent with range mode is ignored.
+
+Dates:
+
+```json
+{
+  "title": "Team offsite",
+  "date_mode": "dates",
+  "dates": ["2026-10-09", "2026-10-02", "2026-10-02", "2026-10-04"]
+}
+```
+
+`dates` is a non-empty `YYYY-MM-DD[]`. The server dedupes and sorts it.
+The stored candidates for the example are
+`["2026-10-02", "2026-10-04", "2026-10-09"]`. `date_start` and `date_end`
+on the Moment are the minimum and maximum of that list (here
+`2026-10-02` and `2026-10-09`). They are a bounding window, not an
+inclusive votable range. `date_start` / `date_end` sent on a dates body
+are ignored.
+
+Limits: range mode has no maximum span and no maximum day count. The only
+rules are a real calendar date and `date_start <= date_end`. The inclusive
+length of that span is the votable-day count. Dates mode uses the same
+ceiling (`ensureWithinMomentDateLimits`): the inclusive span from the
+earliest candidate to the latest is not capped, and the number of unique
+candidates is not capped. A non-positive span or count is rejected, which
+range mode already excludes.
+
+Response `201` (both modes):
 
 ```json
 {
@@ -106,18 +142,47 @@ Response `201`:
 }
 ```
 
-Returns `400` when the body fails Zod validation or when
-`date_start > date_end`.
+Returns `400` `invalid_request` when the body fails Zod validation, when
+`date_start > date_end`, or when `dates` mode is missing a non-empty
+`dates` array.
 
 ### `GET /api/invite/:token`
 
 Look up a Moment by its invite token.
 
+Range (`dates` is JSON `null`, not omitted and not the expanded day list):
+
 ```json
-{ "id": "clx…", "title": "Team offsite", "date_start": "2026-10-01", "date_end": "2026-10-07" }
+{
+  "id": "clx…",
+  "title": "Team offsite",
+  "date_mode": "range",
+  "date_start": "2026-10-01",
+  "date_end": "2026-10-07",
+  "dates": null
+}
 ```
 
-Returns `404` when the token is unknown.
+The votable days are every calendar day from `date_start` through
+`date_end` inclusive.
+
+Dates (`dates` is the sorted unique candidate list):
+
+```json
+{
+  "id": "clx…",
+  "title": "Team offsite",
+  "date_mode": "dates",
+  "date_start": "2026-10-02",
+  "date_end": "2026-10-09",
+  "dates": ["2026-10-02", "2026-10-04", "2026-10-09"]
+}
+```
+
+`date_start` / `date_end` are the first and last candidates. Days inside
+that window that are not in `dates` are not votable.
+
+Returns `404` `moment_not_found` when the token is unknown.
 
 ### `PUT /api/invite/:token/availability`
 
@@ -152,8 +217,24 @@ Response:
 
 Errors:
 
-- `400` — the body fails Zod validation, `dates` is empty, or a date
-  falls outside `[date_start, date_end]`.
+- `400` `invalid_request` — the body fails Zod validation or `dates` is
+  empty.
+- `400` `invalid_request` — range mode, and a date falls outside
+  `[date_start, date_end]`. Message:
+  `one or more dates fall outside the moment date range`.
+- `400` `invalid_request` — dates mode, and any submitted date is not a
+  candidate (a gap inside the bounding window, or a day outside it).
+  Message: `one or more dates are not candidate dates`. Same envelope as
+  the range out-of-range error (`{ "error", "message" }`). No separate
+  error code. The submission is not saved.
+
+```json
+{
+  "error": "invalid_request",
+  "message": "one or more dates are not candidate dates"
+}
+```
+
 - `404` `moment_not_found` — the invite token is unknown.
 - `404` `participant_not_found` — `participant_id` was provided but no
   participant with that id exists on this Moment.
@@ -169,14 +250,16 @@ Errors:
 
 ### `GET /api/invite/:token/intersection`
 
-Aggregate submitted availability across every calendar date in the Moment
-range.
+Aggregate submitted availability. Range mode covers every calendar date in
+`[date_start, date_end]` inclusive, including days nobody picked. Dates
+mode covers only the candidate dates, in ascending order. A gap inside the
+bounding window is omitted. It is not returned as a `count: 0` row.
 
 ```json
 {
   "dates": [
     {
-      "date": "2026-10-01",
+      "date": "2026-10-02",
       "count": 2,
       "total": 3,
       "isUnanimous": false,
@@ -187,13 +270,46 @@ range.
 }
 ```
 
+Dates mode example (candidates `2026-10-02`, `2026-10-04`, `2026-10-09`):
+
+```json
+{
+  "dates": [
+    {
+      "date": "2026-10-02",
+      "count": 2,
+      "total": 2,
+      "isUnanimous": true,
+      "voters": ["Ann", "Bo"],
+      "nonVoters": []
+    },
+    {
+      "date": "2026-10-04",
+      "count": 0,
+      "total": 2,
+      "isUnanimous": false,
+      "voters": [],
+      "nonVoters": ["Ann", "Bo"]
+    },
+    {
+      "date": "2026-10-09",
+      "count": 1,
+      "total": 2,
+      "isUnanimous": false,
+      "voters": ["Ann"],
+      "nonVoters": ["Bo"]
+    }
+  ]
+}
+```
+
 - `total` — participants with status `SUBMITTED`.
 - `count` — `voters.length`.
 - `isUnanimous` — `total > 0 && count === total`.
 
-When nobody has submitted yet every date is returned with `count: 0`,
-empty `voters`/`nonVoters`, and `isUnanimous: false`. Returns `404` when
-the token is unknown.
+When nobody has submitted yet every scored date is returned with
+`count: 0`, empty `voters`/`nonVoters`, and `isUnanimous: false`. Returns
+`404` `moment_not_found` when the token is unknown.
 
 ## Scripts
 
