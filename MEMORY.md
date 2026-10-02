@@ -37,6 +37,7 @@ One line per entry:
 - 2026-10-02 | A create-page calendar day could land on the previous date in Asia/Taipei | `toISOString()` formats the UTC day, not the local calendar day | Build `YYYY-MM-DD` from local year/month/day (`toLocalYmd` / `fromLocalYmd`); unit test under `TZ=Asia/Taipei` and `America/Los_Angeles` | AWA-57
 - 2026-10-02 | Past create-page days stayed selectable, or “today” could shift in Taiwan | Today was not taken from the local calendar day | Disable days before local today in the picker only; do not change `createMomentSchema` | AWA-57
 - 2026-10-02 | A dates-mode gap day would show up as a zero-vote heatmap cell | Intersection walked `[date_start, date_end]` for every moment | `date_mode` `dates` stores candidate rows and scores only those dates; a non-candidate vote is `400` `invalid_request`; range stays the inclusive span and GET `dates` is `null` | AWA-58
+- 2026-10-02 | Vercel `npm run build` failed typecheck after a Prisma schema change | CI runs `prisma generate` as its own step, and a cached install does not regenerate the client | `build` runs `prisma generate` before `next build`; do not add `prisma migrate deploy` to that script | AWA-58
 
 ## Promoted
 
