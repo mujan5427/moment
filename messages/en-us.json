@@ -15,6 +15,7 @@
     "placeholder": "Team offsite, Sunday brunch, board game night…",
     "voteFrom": "Vote from",
     "voteTo": "Vote to",
+    "rangeHint": "Tap the start day, then the end day.",
     "submit": "Create moment & copy link",
     "creating": "Creating…",
     "created": "Moment created",
