@@ -13,10 +13,12 @@ function addDays(iso: string, days: number): string {
   return `${y}-${m}-${d}`;
 }
 
-/** Today+14 is outside the default 14-day selection, so it starts off. */
+/** Last day of the default 14-day selection, so it starts on. */
+const LAST = addDays(TODAY, 13);
+/** The next day is outside that selection, so it starts off. */
 const DAY = addDays(TODAY, 14);
 const NEXT = addDays(TODAY, 15);
-const BASE_DATES = expandRangeToDates(TODAY, addDays(TODAY, 13));
+const BASE_DATES = expandRangeToDates(TODAY, LAST);
 
 type PointerStep = {
   kind: "pointer";
@@ -224,6 +226,24 @@ test.describe("touch and pen day targeting", () => {
     await expectDatesSummary(page, BASE_DATES);
   });
 
+  test("same cell: two touches under 350ms toggle twice", async ({ page }) => {
+    await dispatchOnDay(page, DAY, [
+      pointer("pointerdown", 1),
+      pointer("pointerup", 1),
+      click(1),
+    ]);
+    await page.clock.fastForward(200);
+    await dispatchOnDay(page, DAY, [
+      pointer("pointerdown", 2),
+      pointer("pointerup", 2),
+      click(1),
+    ]);
+
+    await expectToggleCount(page, DAY, 2);
+    await expectSelected(page, DAY, false);
+    await expectDatesSummary(page, BASE_DATES);
+  });
+
   test("adjacent cell: later detail=2 click does not retoggle the first day", async ({ page }) => {
     await dispatchOnDay(page, DAY, [
       pointer("pointerdown", 1),
@@ -245,6 +265,30 @@ test.describe("touch and pen day targeting", () => {
     const text = await logText(page);
     expect(text).toContain(`click suppressed day=${DAY} detail=2`);
     await expectDatesSummary(page, [...BASE_DATES, DAY, NEXT]);
+  });
+
+  test("adjacent cell: deselected day stays off and the next day turns on", async ({ page }) => {
+    await revealDay(page, LAST);
+    await revealDay(page, DAY);
+    await expectSelected(page, LAST, true);
+    await expectSelected(page, DAY, false);
+
+    await dispatchOnDay(page, LAST, [
+      pointer("pointerdown", 1),
+      pointer("pointerup", 1),
+      click(1),
+    ]);
+    await dispatchOnDay(page, DAY, [pointer("pointerdown", 2), pointer("pointerup", 2)]);
+    await dispatchOnDay(page, LAST, [click(2), click(2, "dblclick")]);
+
+    await expectToggleCount(page, LAST, 1);
+    await expectToggleCount(page, DAY, 1);
+    await expectSelected(page, LAST, false);
+    await expectSelected(page, DAY, true);
+    await expectDatesSummary(
+      page,
+      [...BASE_DATES.filter((iso) => iso !== LAST), DAY],
+    );
   });
 
   test("adjacent cell: detail=2 click between pointerdown and pointerup does not retoggle the first day", async ({
