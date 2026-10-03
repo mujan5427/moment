@@ -67,3 +67,42 @@ export function subscribeTapToggles(listener: Listener): () => void {
     listeners.delete(listener);
   };
 }
+
+export type TapDebugLine = {
+  seq: number;
+  t: number;
+  line: string;
+};
+
+type LineListener = (note: TapDebugLine) => void;
+
+const lineListeners = new Set<LineListener>();
+const lineBuffer: TapDebugLine[] = [];
+
+/**
+ * Extra diagnostics line (`touch-toggle`, `click suppressed`).
+ * Inert until the overlay module arms the bus, which only happens for `?tapdebug=1`.
+ */
+export function noteTapDebugLine(line: string): void {
+  if (!armed) return;
+  const note: TapDebugLine = {
+    seq: nextTapSeq(),
+    t: Math.round(performance.now()),
+    line,
+  };
+  if (lineListeners.size === 0) {
+    lineBuffer.push(note);
+    return;
+  }
+  for (const listener of lineListeners) listener(note);
+}
+
+export function subscribeTapDebugLines(listener: LineListener): () => void {
+  armed = true;
+  lineListeners.add(listener);
+  const pending = lineBuffer.splice(0, lineBuffer.length);
+  for (const note of pending) listener(note);
+  return () => {
+    lineListeners.delete(listener);
+  };
+}
