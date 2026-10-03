@@ -130,6 +130,7 @@ function readSnapshot(dates: readonly string[]): Snapshot {
   }
 
   const summaryEl = document.querySelector("div[aria-live='polite']");
+  const datesMode = summaryEl instanceof HTMLElement;
   const summaryText = summaryEl?.textContent?.replace(/\s+/g, " ").trim() ?? "";
   const summaryCount = summaryText ? parseSummaryCount(summaryText) : null;
 
@@ -202,7 +203,8 @@ function readSnapshot(dates: readonly string[]): Snapshot {
   if ([...domIsos].some((iso) => !stateSet.has(iso))) visibleGap = true;
   const offscreen = dates.filter((iso) => !byIso.has(iso));
   const summaryGap = summaryCount !== null && summaryCount !== dates.length;
-  const mismatch = summaryGap || visibleGap || classPaintGap || paintCount !== classCount;
+  const mismatch =
+    datesMode && (summaryGap || visibleGap || classPaintGap || paintCount !== classCount);
   const reasons: string[] = [];
   if (summaryGap) reasons.push("summary!=state");
   if (visibleGap) reasons.push("dom!=state");
@@ -383,6 +385,9 @@ export function TapDebugOverlay() {
   }
 
   const shown = [...log].reverse();
+  const liveLines = live.split("\n");
+  const liveHead = liveLines.slice(0, 2).join("\n");
+  const liveCells = liveLines.slice(2).join("\n");
   const copyLabel =
     copyState === "copied" ? "Copied / 已複製" : copyState === "failed" ? "Copy failed" : "Copy / 複製紀錄";
 
@@ -448,9 +453,11 @@ export function TapDebugOverlay() {
           background: mismatch ? "#ffe4e0" : "#ffffff",
         }}
       >
-        {live}
+        {liveHead}
         {"\n-- log --\n"}
         {shown.map((entry) => `${entry.t} ${entry.line}`).join("\n")}
+        {"\n-- cells --\n"}
+        {liveCells}
       </pre>
       <textarea
         ref={copyRef}
