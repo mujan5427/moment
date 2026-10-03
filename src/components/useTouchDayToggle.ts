@@ -36,10 +36,12 @@ function focusDay(root: HTMLElement, day: string) {
  *
  * iOS Safari can send the compatibility click (often detail=2) and dblclick
  * to the previously tapped cell. The day is taken from the pointerdown target
- * and applied on the matching pointerup. Clicks inside the calendar are then
- * swallowed for a short window so react-day-picker's onClick does not run for
- * that touch. Mouse and keyboard never arm the window, so their clicks stay
- * on the existing path.
+ * and applied on the matching pointerup. Compatibility clicks inside the
+ * calendar are then swallowed for a short window so react-day-picker's onClick
+ * does not run for that touch. A click with detail 0 is keyboard activation
+ * (Enter/Space) and is left alone, even inside the window. Mouse clicks do
+ * not arm the window; they only get swallowed when a touch or pen pointer
+ * already has.
  *
  * The window is armed on pointerdown as well as pointerup. The mis-targeted
  * click is delivered after the next touch's pointerdown, so clearing the
@@ -95,6 +97,9 @@ export function useTouchDayToggle(
 
     const onClick = (event: MouseEvent) => {
       if (performance.now() >= suppressUntil) return;
+      // Enter/Space on the focused day button dispatch a click with detail 0.
+      // iOS compatibility clicks are detail 1 or 2.
+      if (event.detail === 0) return;
       const day = dayLabel(event.target);
       event.preventDefault();
       event.stopPropagation();

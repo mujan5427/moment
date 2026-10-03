@@ -293,6 +293,22 @@ test.describe("touch and pen day targeting", () => {
     await expectSelected(page, DAY, false);
   });
 
+  test("keyboard Enter inside the suppress window still toggles", async ({ page }) => {
+    await dispatchOnDay(page, DAY, [pointer("pointerdown", 1), pointer("pointerup", 1)]);
+    await expectToggleCount(page, DAY, 1);
+    await expectSelected(page, DAY, true);
+    await expect(page.locator(`button[data-day="${DAY}"]`).first()).toBeFocused();
+
+    await page.keyboard.press("Enter");
+
+    await expect.poll(async () => countLine(await logText(page), `toggle day=${DAY} before=`)).toBe(2);
+    await expect.poll(async () => countLine(await logText(page), `touch-toggle day=${DAY}`)).toBe(1);
+    const text = await logText(page);
+    expect(text).not.toContain(`click suppressed day=${DAY} detail=0`);
+    await expectSelected(page, DAY, false);
+    await expectDatesSummary(page, BASE_DATES);
+  });
+
   test("pointercancel does not toggle", async ({ page }) => {
     await dispatchOnDay(page, DAY, [
       pointer("pointerdown", 1),
