@@ -6,6 +6,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { DatePickerField } from "@/components/DatePickerField";
 import { DateTypeToggle, type DateType } from "@/components/DateTypeToggle";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { TapDebugGate } from "@/components/tap-debug/TapDebugGate";
+import { noteTapToggle } from "@/components/tap-debug/tapDebugBus";
 import { api, type CreateMomentResponse } from "@/lib/api";
 import { useCreateDraft, type CreatedMoment } from "@/lib/drafts";
 import { datesToRange, expandRangeToDates } from "@/lib/dateMode";
@@ -78,7 +80,11 @@ export default function HomePage() {
   const toastTimerRef = useRef<number | null>(null);
   const toggleSpecificDay = useCallback(
     (day: string) => {
-      setSpecificDates((current) => toggleIsoDate(current, day));
+      setSpecificDates((current) => {
+        const next = toggleIsoDate(current, day);
+        noteTapToggle(day, current, next);
+        return next;
+      });
       setDateError(null);
     },
     [setSpecificDates],
@@ -201,6 +207,7 @@ export default function HomePage() {
   if (created) {
     return (
       <main className="mx-auto flex min-h-screen max-w-lg flex-col gap-6 px-5 py-10 sm:py-16">
+        <TapDebugGate />
         <div
           aria-live="polite"
           aria-atomic="true"
@@ -279,6 +286,7 @@ export default function HomePage() {
 
   return (
     <main className="mx-auto flex min-h-screen max-w-lg flex-col gap-6 px-5 py-10 sm:py-16">
+      <TapDebugGate />
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight text-ink">
