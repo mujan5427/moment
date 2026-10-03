@@ -5,6 +5,7 @@ import { useCreateDraft } from "@/lib/drafts";
 import {
   armTapDebug,
   nextTapSeq,
+  subscribeTapDebugLines,
   subscribeTapToggles,
 } from "@/components/tap-debug/tapDebugBus";
 
@@ -306,7 +307,16 @@ export function TapDebugOverlay() {
   }, [push]);
 
   useEffect(() => {
+    return subscribeTapDebugLines((note) => {
+      push(note);
+      publishRef.current("event");
+    });
+  }, [push]);
+
+  useEffect(() => {
     const onEvent = (event: Event) => {
+      const root = findCalendarRoot();
+      if (!root || !(event.target instanceof Node) || !root.contains(event.target)) return;
       const seq = nextTapSeq();
       const t = Math.round(performance.now());
       const day = dayOf(event);
@@ -315,6 +325,7 @@ export function TapDebugOverlay() {
       const detail = event instanceof UIEvent ? String(event.detail) : "0";
       const trusted = event.isTrusted;
       const type = event.type;
+      // Read preventDefault after the calendar's own capture listener has run.
       queueMicrotask(() => {
         push({
           seq,
@@ -328,27 +339,16 @@ export function TapDebugOverlay() {
       window.setTimeout(() => publishRef.current("event"), 250);
     };
 
-    let root: HTMLElement | null = null;
-    const unbind = (node: HTMLElement) => {
-      for (const type of EVENT_TYPES) node.removeEventListener(type, onEvent, true);
-    };
-    const bind = () => {
-      const next = findCalendarRoot();
-      if (!next || next === root) return;
-      if (root) unbind(root);
-      root = next;
-      for (const type of EVENT_TYPES) root.addEventListener(type, onEvent, true);
-    };
-
-    bind();
+    // Window capture runs before a descendant stops the click, so a swallowed
+    // compatibility click is still recorded.
+    for (const type of EVENT_TYPES) window.addEventListener(type, onEvent, true);
     publishRef.current("poll");
     const interval = window.setInterval(() => {
-      bind();
       publishRef.current("poll");
     }, 200);
     return () => {
       window.clearInterval(interval);
-      if (root) unbind(root);
+      for (const type of EVENT_TYPES) window.removeEventListener(type, onEvent, true);
     };
   }, [push]);
 

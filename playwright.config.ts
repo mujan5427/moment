@@ -46,14 +46,14 @@ export default defineConfig({
       // 390×844 touch WebKit, matching LINE's WKWebView viewport.
       name: "webkit-mobile",
       use: { ...devices["iPhone 12"], permissions: [] },
-      testMatch: /slow-date-selection\.spec\.ts/,
+      testMatch: /(?:slow-date-selection|touch-day-target)\.spec\.ts/,
     },
     {
       // Same slowed-render case on Chromium. CPU throttling alone does not
       // open the stale-selection window; the spec defers the commit instead.
       name: "chromium-mobile",
       use: { ...devices["iPhone 12"], browserName: "chromium" },
-      testMatch: /slow-date-selection\.spec\.ts/,
+      testMatch: /(?:slow-date-selection|touch-day-target)\.spec\.ts/,
     },
   ],
 });

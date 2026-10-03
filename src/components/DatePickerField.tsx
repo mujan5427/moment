@@ -21,6 +21,7 @@ import {
   ymdToRange,
   type DatePickerSelection,
 } from "@/lib/localYmd";
+import { useTouchDayToggle } from "@/components/useTouchDayToggle";
 
 const navButton =
   "pointer-events-auto inline-flex size-11 items-center justify-center rounded-full border-0 bg-transparent p-0 text-ink-60 hover:bg-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:text-ink-45";
@@ -138,6 +139,9 @@ function useCalendarChrome(label: string | undefined) {
   );
 }
 
+// Range stays on react-day-picker's click path. A range is a start/end state
+// machine (partial range, resetOnSelect), not a per-day functional toggle, so
+// the touch pointer path is not shared with specific dates.
 function RangeDatePicker({
   value,
   onChange,
@@ -242,6 +246,7 @@ function MultipleDatePicker({
   onToggleDay: (day: string) => void;
 }) {
   const shared = useCalendarChrome(chrome["aria-label"]);
+  const touchRootRef = useTouchDayToggle(onToggleDay);
   const [today] = useState(localTodayDate);
   const [month, setMonth] = useState(() =>
     value[0] ? fromLocalYmd(value[0]) : today,
@@ -259,7 +264,7 @@ function MultipleDatePicker({
   );
 
   return (
-    <div className={chrome.className}>
+    <div className={chrome.className} ref={touchRootRef}>
       {/* A second tap removes a day. `required` and `min` would block that. */}
       <DayPicker
         mode="multiple"
