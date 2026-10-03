@@ -1,4 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import { addMonths, format } from "date-fns";
+import { enUS } from "date-fns/locale";
 import { expandRangeToDates } from "../src/lib/dateMode.ts";
 import { formatCreateDatesSummary } from "../src/lib/dateSummary.ts";
 import { TODAY, pinBrowserToday, pinnedTodayDate } from "./dates";
@@ -122,6 +124,84 @@ async function dispatchOnDay(page: Page, iso: string, steps: readonly Step[]) {
       );
     }
   }, steps);
+}
+
+/** Month caption, e.g. "October 2026". Matches react-day-picker's en-US caption. */
+function monthCaption(date: Date): string {
+  return format(date, "LLLL y", { locale: enUS });
+}
+
+/**
+ * Touch a day (pointerdown, pointerup, click detail=1), then in the same turn
+ * click a calendar control with detail=1. Returns the elapsed `performance.now()`
+ * gap, which stays under 300ms and inside the 700ms suppress window.
+ */
+async function touchDayThenClick(
+  page: Page,
+  iso: string,
+  controlName: "Next month" | "Previous month",
+): Promise<number> {
+  return page.evaluate(
+    ({ dayIso, name }) => {
+      const day = document.querySelector(`button[data-day="${dayIso}"]`);
+      if (!(day instanceof HTMLButtonElement)) {
+        throw new Error(`missing day ${dayIso}`);
+      }
+      const control = [...document.querySelectorAll("button")].find(
+        (button) => button.getAttribute("aria-label") === name,
+      );
+      if (!(control instanceof HTMLButtonElement)) {
+        throw new Error(`missing ${name}`);
+      }
+      const point = (el: HTMLElement) => {
+        const rect = el.getBoundingClientRect();
+        return {
+          clientX: rect.x + rect.width / 2,
+          clientY: rect.y + rect.height / 2,
+        };
+      };
+      const firePointer = (el: HTMLElement, type: "pointerdown" | "pointerup") => {
+        const { clientX, clientY } = point(el);
+        el.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            pointerId: 1,
+            pointerType: "touch",
+            isPrimary: true,
+            clientX,
+            clientY,
+            button: 0,
+            buttons: type === "pointerdown" ? 1 : 0,
+            view: window,
+          }),
+        );
+      };
+      const fireClick = (el: HTMLElement) => {
+        const { clientX, clientY } = point(el);
+        el.dispatchEvent(
+          new MouseEvent("click", {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            detail: 1,
+            clientX,
+            clientY,
+            button: 0,
+            view: window,
+          }),
+        );
+      };
+      const started = performance.now();
+      firePointer(day, "pointerdown");
+      firePointer(day, "pointerup");
+      fireClick(day);
+      fireClick(control);
+      return performance.now() - started;
+    },
+    { dayIso: iso, name: controlName },
+  );
 }
 
 function countLine(text: string, needle: string): number {
@@ -366,6 +446,39 @@ test.describe("touch and pen day targeting", () => {
     expect(countLine(text, `toggle day=${DAY} before=`)).toBe(0);
     await expectSelected(page, DAY, false);
     await expectDatesSummary(page, BASE_DATES);
+  });
+});
+
+test.describe("month navigation after a day touch", () => {
+  test.beforeEach(({}, testInfo) => {
+    test.skip(
+      !testInfo.project.name.includes("mobile"),
+      "month nav after touch is covered on the mobile projects",
+    );
+  });
+
+  test("next and previous month each change the caption once within 300ms", async ({
+    page,
+  }) => {
+    await openSpecificDates(page);
+    const caption = page.locator("span[role='status']");
+    const start = pinnedTodayDate();
+    const startCaption = monthCaption(start);
+    const nextCaption = monthCaption(addMonths(start, 1));
+    await expect(caption).toHaveText(startCaption);
+
+    const elapsedNext = await touchDayThenClick(page, TODAY, "Next month");
+    expect(elapsedNext).toBeLessThan(300);
+    await expect(caption).toHaveText(nextCaption);
+
+    const dayOnNextMonth = await page
+      .locator("button[data-day]:not([disabled])")
+      .first()
+      .getAttribute("data-day");
+    expect(dayOnNextMonth).toBeTruthy();
+    const elapsedPrev = await touchDayThenClick(page, dayOnNextMonth!, "Previous month");
+    expect(elapsedPrev).toBeLessThan(300);
+    await expect(caption).toHaveText(startCaption);
   });
 });
 

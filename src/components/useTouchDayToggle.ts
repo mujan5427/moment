@@ -21,10 +21,6 @@ function dayButtonFrom(target: EventTarget | null): HTMLButtonElement | null {
   return button;
 }
 
-function dayLabel(target: EventTarget | null): string {
-  return eventElement(target)?.closest("[data-day]")?.getAttribute("data-day") ?? "";
-}
-
 function focusDay(root: HTMLElement, day: string) {
   const button = root.querySelector(`button[data-day="${CSS.escape(day)}"]`);
   if (!(button instanceof HTMLButtonElement) || button.disabled) return;
@@ -36,12 +32,13 @@ function focusDay(root: HTMLElement, day: string) {
  *
  * iOS Safari can send the compatibility click (often detail=2) and dblclick
  * to the previously tapped cell. The day is taken from the pointerdown target
- * and applied on the matching pointerup. Compatibility clicks inside the
- * calendar are then swallowed for a short window so react-day-picker's onClick
- * does not run for that touch. A click with detail 0 is keyboard activation
- * (Enter/Space) and is left alone, even inside the window. Mouse clicks do
- * not arm the window; they only get swallowed when a touch or pen pointer
- * already has.
+ * and applied on the matching pointerup. Compatibility clicks whose target
+ * is a day button (`button[data-day]`) are then swallowed for a short window
+ * so react-day-picker's onClick does not run for that touch. Month navigation
+ * and any other control are left alone. A click with detail 0 is keyboard
+ * activation (Enter/Space) and is left alone, even inside the window. Mouse
+ * clicks do not arm the window; they only get swallowed when a touch or pen
+ * pointer already has.
  *
  * The window is armed on pointerdown as well as pointerup. The mis-targeted
  * click is delivered after the next touch's pointerdown, so clearing the
@@ -100,7 +97,11 @@ export function useTouchDayToggle(
       // Enter/Space on the focused day button dispatch a click with detail 0.
       // iOS compatibility clicks are detail 1 or 2.
       if (event.detail === 0) return;
-      const day = dayLabel(event.target);
+      // The listener sits on the whole calendar. Only a day button's compat
+      // click is swallowed; month navigation and other buttons pass through.
+      const dayButton = eventElement(event.target)?.closest("button[data-day]");
+      if (!(dayButton instanceof HTMLButtonElement)) return;
+      const day = dayButton.getAttribute("data-day") ?? "";
       event.preventDefault();
       event.stopPropagation();
       noteTapDebugLine(`click suppressed day=${day || "-"} detail=${event.detail}`);
